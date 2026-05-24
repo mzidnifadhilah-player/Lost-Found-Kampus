@@ -33,7 +33,11 @@ import {
   Info,
   CalendarDays,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  Bell,
+  Heart,
+  Home,
+  Share
 } from 'lucide-react';
 import {
   SYSTEM_ANALYSIS,
@@ -143,8 +147,59 @@ const PRESET_MOCK_PHOTOS = [
 ];
 
 export default function App() {
-  // Mobile App Views: 'landing' | 'camera' | 'form' | 'student_auth' | 'student_feed' | 'student_detail' | 'satpam_auth' | 'satpam_dashboard'
+  // Mobile App Views: 'landing' | 'camera' | 'form' | 'student_auth' | 'student_feed' | 'student_detail' | 'satpam_auth' | 'satpam_dashboard' | 'student_account' | 'notifications'
   const [phoneScreen, setPhoneScreen] = useState<string>('landing');
+  
+  // Saved items, alerts, and navigation indicators to match Playful Minimalism UI layouts
+  const [savedItemIds, setSavedItemIds] = useState<number[]>([2]); // Pre-save matching motorcycle key initially
+  const [claimSuccessModal, setClaimSuccessModal] = useState<FoundItem | null>(null);
+  const [activeTab, setActiveTab] = useState<string>('home');
+  const [activeClaimingProgress, setActiveClaimingProgress] = useState<boolean>(false);
+  const [notifications, setNotifications] = useState<any[]>([
+    {
+      id: 1,
+      title: "Laporan anda divalidasi!",
+      body: "Laporan tentang 'Sepatu Olahraga Specs Putih 41' siap diverifikasi oleh petugas pos.",
+      time: "2 menit lalu",
+      read: false,
+      type: "validasi"
+    },
+    {
+      id: 2,
+      title: "Barang anda ditemukan?",
+      body: "Ada dompet kulit hitam dititipkan di Pos Gerbang serupa dengan deskripsi barang anda.",
+      time: "1 jam lalu",
+      read: false,
+      type: "cocok"
+    },
+    {
+      id: 3,
+      title: "Arsip Digital Aman",
+      body: "Filament Admin Panel Laravel Fortify Guard di database selesai disinkronisasikan.",
+      time: "1 hari lalu",
+      read: true,
+      type: "sistem"
+    }
+  ]);
+
+  // Sync bottom tab selection back to view states automatically
+  useEffect(() => {
+    if (phoneScreen === 'landing') setActiveTab('home');
+    else if (phoneScreen === 'student_feed' || phoneScreen === 'student_auth' || phoneScreen === 'student_detail') setActiveTab('search');
+    else if (phoneScreen === 'camera' || phoneScreen === 'form') setActiveTab('add');
+    else if (phoneScreen === 'notifications') setActiveTab('notifications');
+    else if (phoneScreen === 'student_account' || phoneScreen === 'satpam_auth' || phoneScreen === 'satpam_dashboard') setActiveTab('account');
+  }, [phoneScreen]);
+
+  const toggleSaveItem = (itemId: number, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    setSavedItemIds(prev => 
+      prev.includes(itemId) ? prev.filter(id => id !== itemId) : [...prev, itemId]
+    );
+  };
   
   // Database State (Simulated MySQL Engine via LocalStorage)
   const [items, setItems] = useState<FoundItem[]>([]);
@@ -172,6 +227,7 @@ export default function App() {
   const [formCategory, setFormCategory] = useState<string>('Elektronik');
   const [countdownTimer, setCountdownTimer] = useState<number>(10);
   const [cameraActive, setCameraActive] = useState<boolean>(false);
+  const [cameraError, setCameraError] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submissionSuccess, setSubmissionSuccess] = useState<boolean>(false);
   const [lastReportedItem, setLastReportedItem] = useState<FoundItem | null>(null);
@@ -192,6 +248,7 @@ export default function App() {
   // Form add-item in Filament Admin
   const [isAdminAdding, setIsAdminAdding] = useState<boolean>(false);
   const [deletingItemId, setDeletingItemId] = useState<number | null>(null);
+  const [detailReturnScreen, setDetailReturnScreen] = useState<string>('student_feed');
 
   // Live Camera stream reference
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -229,6 +286,18 @@ export default function App() {
     return () => clearInterval(interval);
   }, [phoneScreen, countdownTimer, isSubmitting, submissionSuccess]);
 
+  // Auto-activate camera whenever we enter the camera screen
+  useEffect(() => {
+    if (phoneScreen === 'camera') {
+      setCameraActive(true);
+      setCameraError(false);
+    } else {
+      setCameraActive(false);
+      setCameraError(false);
+      stopCameraStream();
+    }
+  }, [phoneScreen]);
+
   // Handle active camera streaming
   useEffect(() => {
     if (cameraActive && phoneScreen === 'camera') {
@@ -238,10 +307,12 @@ export default function App() {
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
           }
+          setCameraError(false);
         })
         .catch(err => {
           console.warn("Camera streaming not supported or blocked by frame sandbox:", err);
-          setCameraActive(false); // fall-back gracefully to preset gallery simulation
+          setCameraActive(false);
+          setCameraError(true);
         });
     } else {
       stopCameraStream();
@@ -492,40 +563,114 @@ export default function App() {
     return `${days} hari yang lalu`;
   };
 
+  const showTabBar = ['landing', 'student_feed', 'student_account', 'notifications', 'student_auth'].includes(phoneScreen);
+
+  const renderBottomNav = () => {
+    return (
+      <div className="absolute bottom-0 inset-x-0 h-[64px] bg-white border-t border-zinc-150 flex items-center justify-around px-2 z-40 select-none shadow-sm">
+        {/* Tab 1: Beranda */}
+        <button 
+          onClick={() => setPhoneScreen('landing')}
+          className="flex flex-col items-center justify-center flex-1 py-1 text-center cursor-pointer transition-all duration-150"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-150 ${phoneScreen === 'landing' ? 'bg-[#4ECA78]/15 text-[#4ECA78]' : 'text-zinc-400 hover:text-zinc-700'}`}>
+            <Home className="w-5 h-5 stroke-[2.3]" />
+          </div>
+          <span className={`text-[8.5px] font-bold mt-0.5 tracking-tight ${phoneScreen === 'landing' ? 'text-[#4ECA78]' : 'text-zinc-400'}`}>Beranda</span>
+        </button>
+
+        {/* Tab 2: Cari */}
+        <button 
+          onClick={() => {
+            if (isStudentLoggedIn) setPhoneScreen('student_feed');
+            else setPhoneScreen('student_auth');
+          }}
+          className="flex flex-col items-center justify-center flex-1 py-1 text-center cursor-pointer transition-all duration-150"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-150 ${['student_feed', 'student_auth', 'student_detail'].includes(phoneScreen) ? 'bg-[#4ECA78]/15 text-[#4ECA78]' : 'text-zinc-400 hover:text-zinc-700'}`}>
+            <Search className="w-5 h-5 stroke-[2.3]" />
+          </div>
+          <span className={`text-[8.5px] font-bold mt-0.5 tracking-tight ${['student_feed', 'student_auth', 'student_detail'].includes(phoneScreen) ? 'text-[#4ECA78]' : 'text-zinc-400'}`}>Cari</span>
+        </button>
+
+        {/* Tab 3: Plus button */}
+        <button 
+          onClick={() => {
+            setFormPhoto(PRESET_MOCK_PHOTOS[0].url);
+            setPhoneScreen('camera');
+          }}
+          className="flex flex-col items-center justify-center flex-1 -mt-4 cursor-pointer"
+        >
+          <div className="w-11 h-11 rounded-full bg-[#4ECA78] border border-[#4ECA78] hover:bg-[#3db866] text-white flex items-center justify-center shadow-md transition-all transform hover:-translate-y-0.5">
+            <Plus className="w-6 h-6 text-white stroke-[3.2]" />
+          </div>
+          <span className="text-[8.5px] font-bold text-zinc-400 mt-1">Lapor</span>
+        </button>
+
+        {/* Tab 4: Notifikasi */}
+        <button 
+          onClick={() => setPhoneScreen('notifications')}
+          className="flex flex-col items-center justify-center flex-1 py-1 text-center cursor-pointer transition-all duration-150"
+        >
+          <div className="relative">
+            <div className={`p-1.5 rounded-xl transition-all duration-150 ${phoneScreen === 'notifications' ? 'bg-[#4ECA78]/15 text-[#4ECA78]' : 'text-zinc-400 hover:text-zinc-700'}`}>
+              <Bell className="w-5 h-5 stroke-[2.3]" />
+            </div>
+            {notifications.filter(n => !n.read).length > 0 && (
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+            )}
+          </div>
+          <span className={`text-[8.5px] font-bold mt-0.5 tracking-tight ${phoneScreen === 'notifications' ? 'text-[#4ECA78]' : 'text-zinc-400'}`}>Notif</span>
+        </button>
+
+        {/* Tab 5: Akun */}
+        <button 
+          onClick={() => setPhoneScreen('student_account')}
+          className="flex flex-col items-center justify-center flex-1 py-1 text-center cursor-pointer transition-all duration-150"
+        >
+          <div className={`p-1.5 rounded-xl transition-all duration-150 ${['student_account', 'satpam_auth', 'satpam_dashboard'].includes(phoneScreen) ? 'bg-[#4ECA78]/15 text-[#4ECA78]' : 'text-zinc-400 hover:text-zinc-700'}`}>
+            <User className="w-5 h-5 stroke-[2.3]" />
+          </div>
+          <span className={`text-[8.5px] font-bold mt-0.5 tracking-tight ${['student_account', 'satpam_auth', 'satpam_dashboard'].includes(phoneScreen) ? 'text-[#4ECA78]' : 'text-zinc-400'}`}>Akun</span>
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans transition-all duration-300">
+    <div className="min-h-screen bg-[#FDFBF7] text-[#111111] flex flex-col font-sans transition-all duration-300">
       
-      {/* GLOBAL SYSTEM APP BAR HEADER CONTAINER */}
-      <header className="bg-slate-900 text-white px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 shadow-md">
+      {/* GLOBAL SYSTEM APP BAR HEADER CONTAINER (PLAYFUL MINIMALIST STYLING) */}
+      <header className="bg-white px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b-2 border-[#111111]/10 shadow-sm z-10 select-none">
         <div className="flex items-center gap-3">
-          <div className="bg-amber-500 text-slate-950 p-2 rounded-xl shadow-lg border border-amber-400">
-            <Database className="w-5 h-5 animate-pulse" />
+          <div className="bg-[#4ECA78]/15 text-[#4ECA78] p-2.5 rounded-xl border border-[#4ECA78]/20 flex items-center justify-center">
+            <Database className="w-5 h-5 text-[#4ECA78] animate-pulse" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-display font-bold text-xl tracking-tight text-white">Lost & Found Kampus</h1>
-              <span className="bg-slate-800 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium text-amber-400 border border-slate-700">
+              <h1 className="font-display font-bold text-xl tracking-tight text-[#111111]">Lost & Found Kampus</h1>
+              <span className="bg-[#4ECA78] px-2 py-0.5 rounded-lg text-[9px] font-mono font-black text-white uppercase tracking-wider">
                 PWA SIMULATOR
               </span>
             </div>
-            <p className="text-slate-400 text-xs mt-0.5">
+            <p className="text-zinc-500 text-xs font-semibold mt-0.5">
               Proyek Akhir Basis Data & Pemrograman Web • Laravel 12 & Filament V3 Architecture Blueprint
             </p>
           </div>
         </div>
 
-        {/* Global Monitor Indicators helpful for learning */}
-        <div className="flex flex-wrap items-center gap-2 md:gap-4 text-xs font-mono">
-          <div className="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-400 animate-ping"></span>
-            <span className="text-slate-300">SQL ENGINE:</span>
-            <span className="text-emerald-400 font-bold">LIVE SYNCED ({stats.tersedia} AKTIF)</span>
+        {/* Global Monitor Indicators styled inside Soft Minimalist tags */}
+        <div className="flex flex-wrap items-center gap-2 md:gap-4 text-xs font-mono font-bold">
+          <div className="bg-white px-3 py-1.5 rounded-xl border border-zinc-200 shadow-sm flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#4ECA78] animate-pulse"></span>
+            <span className="text-zinc-600">SQL ENGINE:</span>
+            <span className="text-zinc-900 font-bold uppercase">LIVE ({stats.tersedia} AKTIF)</span>
           </div>
 
-          <div className="bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center gap-2">
-            <span className="text-slate-300">ROLE:</span>
-            <span className="text-amber-400 font-bold uppercase">
-              {phoneScreen.startsWith('satpam') ? 'SATPAM (ADMIN)' : isStudentLoggedIn ? 'MAHASISWA' : 'PENEMU (TAMU)'}
+          <div className="bg-zinc-50 px-3 py-1.5 rounded-xl border border-zinc-200 shadow-sm flex items-center gap-2">
+            <span className="text-zinc-600">ROLE:</span>
+            <span className="text-zinc-900 font-bold uppercase">
+              {phoneScreen.startsWith('satpam') ? '🛡️ SATPAM (ADMIN)' : isStudentLoggedIn ? '🎓 MAHASISWA' : '👀 PENEMU (TAMU)'}
             </span>
           </div>
           
@@ -537,162 +682,191 @@ export default function App() {
                 setPhoneScreen('landing');
                 setIsStudentLoggedIn(false);
                 setIsSatpamLoggedIn(false);
+                setSavedItemIds([2]);
               }
             }}
             title="Reset Database Seed"
-            className="bg-slate-800 hover:bg-slate-700 hover:text-white px-2.5 py-1.5 rounded-lg text-slate-400 border border-slate-700 transition"
+            className="bg-zinc-100 hover:bg-zinc-200 text-[#111111] px-3 py-2 rounded-xl border border-zinc-300 shadow-sm transition active:scale-95 cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-4 h-4 text-zinc-600" />
           </button>
         </div>
       </header>
 
       {/* WORKSPACESPLIT LAYOUT: LEFT PHONE GRAPHIC, RIGHT DOCUMENTATION AND METRICS */}
-      <main className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 gap-6 max-w-7xl mx-auto w-full">
+      <main className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 gap-8 max-w-7xl mx-auto w-full">
         
         {/* LEFT WORKSPACE: HIGH FIDELITY MOBILE PHONE FRAME INTERACTION */}
         <div className="w-full lg:w-[420px] shrink-0 flex flex-col items-center">
-          <div className="w-full mb-3 flex items-center justify-between text-xs text-slate-500 font-medium font-mono px-1">
-            <div className="flex items-center gap-1.5 text-slate-600">
-              <Smartphone className="w-4 h-4" />
+          <div className="w-full mb-3 flex items-center justify-between text-xs text-[#111111] font-black font-mono px-1">
+            <div className="flex items-center gap-1.5">
+              <Smartphone className="w-4 h-4 stroke-[2.5]" />
               <span>HP SIMULATOR FRAME</span>
             </div>
             <span>Scale: 100% (Mobile Fluid)</span>
           </div>
 
-          {/* PHYSICAL SMARTPHONE OUTER SHELL */}
-          <div className="relative w-full max-w-[375px] h-[780px] rounded-[52px] bg-slate-950 p-3.5 shadow-2xl border-4 border-slate-800 ring-15 ring-slate-900 ring-offset-2 flex flex-col transition-all">
+          {/* PHYSICAL SMARTPHONE OUTER SHELL (PREMIUM MINIMALIST SHELL) */}
+          <div className="relative w-full max-w-[375px] h-[780px] rounded-[36px] bg-white p-3 border-2 border-[#111111] shadow-md flex flex-col transition-all">
             
             {/* Phone Front Facing Camera Notch & Speaker Grill */}
-            <div className="absolute top-6 left-1/2 -translate-x-1/2 w-28 h-5.5 rounded-full bg-slate-900 z-50 flex items-center justify-between px-3 ring-1 ring-slate-800 shadow-inner">
-              <div className="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-800"></div>
-              <div className="w-10 h-1 bg-slate-950 rounded-full"></div>
+            <div className="absolute top-6 left-1/2 -translate-x-1/2 w-28 h-5 rounded-full bg-[#111111] z-50 flex items-center justify-between px-3 ring-1 ring-[#111111] shadow-inner">
+              <div className="w-2 h-2 rounded-full bg-slate-900 border border-slate-800"></div>
+              <div className="w-8 h-0.5 bg-slate-900 rounded-full"></div>
             </div>
 
-            {/* Simulated Cellular Status Bar */}
-            <div className="w-full h-8 flex items-center justify-between text-white px-6 text-[11px] font-semibold tracking-wide z-40 bg-slate-950 select-none">
-              <span className="font-mono">03:15 </span>
-              <div className="flex items-center gap-2.5">
-                <span className="text-[9px] bg-amber-500/10 text-amber-400 px-1 py-0.5 rounded border border-amber-500/20">LTE PWA</span>
-                <span className="w-4 h-2.5 border border-white/60 rounded-xs relative flex items-center p-0.5">
-                  <span className="w-2.5 h-full bg-emerald-400 rounded-2xs"></span>
-                  <span className="w-0.5 h-1 bg-white/60 -right-1 absolute rounded-r-xs"></span>
+            {/* Simulated Cellular Status Bar in Playful Minimalist Layout */}
+            <div className="w-full h-8 flex items-center justify-between text-[#111111] px-6 text-[10px] font-semibold tracking-wide z-40 bg-white select-none border-b border-[#111111]/10 rounded-t-2xl">
+              <span className="font-mono">09:41 </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[8px] bg-[#4ECA78]/15 text-[#4ECA78] px-1.5 py-0.5 rounded-md font-bold">5G LTE</span>
+                <span className="w-4 h-2.5 border border-[#111111]/30 rounded-xs relative flex items-center p-0.5">
+                  <span className="w-2 h-full bg-[#4ECA78] rounded-2xs animate-pulse"></span>
+                  <span className="w-0.5 h-1 bg-[#111111]/30 -right-1 absolute rounded-r-xs"></span>
                 </span>
-                <span className="text-[10px]">98%</span>
+                <span className="text-[9px] font-mono text-zinc-500">100%</span>
               </div>
             </div>
 
-            {/* INNER APPLICATION CANVAS PANEL (DARK BACKGROUND MATCHING LOCKET STYLE DESIGNS PREFERENCE) */}
-            <div className="flex-grow rounded-[38px] bg-black overflow-hidden relative flex flex-col shadow-inner border border-white/5 select-none">
+            {/* INNER APPLICATION CANVAS PANEL (WARM BG MATCHING PLAYFUL MINIMALISM STYLE) */}
+            <div className={`flex-grow rounded-2xl bg-[#FCFAF2] overflow-hidden relative flex flex-col border border-[#111111]/10 select-none text-[#111111] font-sans ${showTabBar ? 'pb-[64px]' : ''}`}>
               
-              <AnimatePresence mode="wait">
-                
-                {/* 1. LANDING SCREEN OF INTERNAL APPLET */}
-                {phoneScreen === 'landing' && (
-                  <motion.div 
-                    key="landing"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between p-6 overflow-y-auto text-slate-100 dark-scroll"
-                  >
-                    {/* Kampus Branding & Hero Title */}
-                    <div className="mt-8 text-center">
-                      <div className="mx-auto w-14 h-14 bg-gradient-to-tr from-amber-500 to-yellow-400 rounded-2xl flex items-center justify-center text-slate-950 font-bold text-2xl shadow-xl border border-amber-300">
-                        LN
+              <div className="flex-1 overflow-hidden relative flex flex-col">
+                <AnimatePresence mode="wait">
+                  
+                  {/* 1. LANDING SCREEN OF INTERNAL APPLET */}
+                  {phoneScreen === 'landing' && (
+                    <motion.div 
+                      key="landing"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="absolute inset-0 flex flex-col justify-between p-6 overflow-y-auto text-[#111111] dark-scroll"
+                    >
+                      {/* Kampus Branding & Hero Title */}
+                      <div className="mt-4 text-center select-none">
+                        <span className="text-[10px] bg-emerald-50 text-[#4ECA78] border border-emerald-500/10 px-2.5 py-1 rounded-full font-bold uppercase tracking-wide">
+                          KAMPUS LOST & FOUND
+                        </span>
+                        
+                        <h2 className="font-display font-black text-2.5xl mt-3 tracking-tight text-[#111111] leading-tight">
+                          Eh! Kehilangan barang? 🤨
+                        </h2>
+                        <p className="text-zinc-500 text-xs font-semibold mt-1">
+                          Cek dulu, siapa tau udah ada yang nemuin.
+                        </p>
                       </div>
-                      <h2 className="font-display font-bold text-xl mt-3 tracking-wide">L&F KAMPUS</h2>
-                      <p className="text-slate-400 text-xs mt-1 max-w-[240px] mx-auto leading-relaxed">
-                        Pusat Pelaporan & Pencarian Barang Hilang Terpadu Mahasiswa & Satpam.
-                      </p>
-                    </div>
 
-                    {/* Quick Access Dual Call to Actions (Split Penemu & Pencari) */}
-                    <div className="flex flex-col gap-3.5 my-auto">
-                      
-                      {/* PENEMU BARANG OPTION: INSTANT NO LOGIN REQUIRED */}
-                      <button
-                        onClick={() => {
-                          setFormPhoto(PRESET_MOCK_PHOTOS[0].url);
-                          setPhoneScreen('camera');
-                        }}
-                        className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 active:scale-98 text-slate-950 font-bold p-4 rounded-2xl shadow-lg transition flex items-center justify-between text-left group"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="bg-slate-950 text-white p-2 rounded-xl group-hover:scale-110 transition">
-                            <Camera className="w-5 h-5" />
+                      {/* Custom Vector Sticker Illustration of student seeker */}
+                      <div className="relative w-44 h-44 mx-auto my-3 flex items-center justify-center bg-zinc-50/50 rounded-full border border-black/5 select-none">
+                        {/* Interactive yellow sparks / star decorations */}
+                        <div className="absolute top-2 right-2 text-amber-400 font-bold rotate-12 text-center select-none animate-bounce">
+                          ✦
+                        </div>
+                        <div className="absolute bottom-2 left-2 text-rose-300 font-bold rotate-12 text-center select-none">
+                          ✦
+                        </div>
+                        {/* Student Avatar Graphic */}
+                        <div className="relative flex flex-col items-center">
+                          <div className="w-24 h-24 rounded-full bg-[#E5F7EB] border border-zinc-200 flex items-center justify-center overflow-hidden shadow-sm">
+                            <span className="text-5xl animate-pulse">🧑‍🎓</span>
                           </div>
-                          <div>
-                            <span className="text-[11px] uppercase tracking-wider text-slate-900 block font-extrabold opacity-75">SISI PENEMU</span>
-                            <span className="text-sm block">Laporkan Barang Temuan</span>
+                          {/* Magnifying Glass Sticker overlay */}
+                          <div className="absolute -bottom-1 -right-1 w-11 h-11 bg-white rounded-full border border-zinc-200 flex items-center justify-center shadow-md">
+                            <span className="text-2xl">🔍</span>
                           </div>
                         </div>
-                        <span className="text-xs bg-black/10 text-slate-950 px-2 py-1 rounded-md font-mono font-bold">Instan &lt;10s</span>
-                      </button>
+                      </div>
 
-                      {/* MAHASISWA BARANG OPTION: SECURE STUDENT ID CARD SIGNIN */}
-                      <button
-                        onClick={() => {
-                          if (isStudentLoggedIn) {
-                            setPhoneScreen('student_feed');
-                          } else {
-                            setPhoneScreen('student_auth');
-                          }
-                        }}
-                        className="w-full bg-slate-900 hover:bg-slate-850 border border-slate-800 text-white font-semibold p-4 rounded-2xl transition flex items-center gap-3 text-left group"
-                      >
-                        <div className="bg-amber-500/10 text-amber-400 p-2.5 rounded-xl group-hover:scale-110 transition">
-                          <User className="w-5 h-5 animate-bounce" />
-                        </div>
-                        <div>
-                          <span className="text-[10px] uppercase tracking-wider text-amber-400 block font-bold">SISI MAHASISWA</span>
-                          <span className="text-sm font-semibold">Cari Barang Hilang (Feed)</span>
-                        </div>
-                      </button>
-                    </div>
+                      {/* Quick Access Dual Call to Actions */}
+                      <div className="flex flex-col gap-3 my-auto">
+                        
+                        {/* MAHASISWA BARANG OPTION: SECURE STUDENT ID CARD SIGNIN */}
+                        <button
+                          onClick={() => {
+                            if (isStudentLoggedIn) {
+                              setPhoneScreen('student_feed');
+                            } else {
+                              setPhoneScreen('student_auth');
+                            }
+                          }}
+                          className="w-full bg-[#4ECA78] hover:bg-[#3db866] text-white font-bold p-3.5 rounded-2xl border border-[#4ECA78] shadow-sm active:scale-98 transition flex items-center justify-between text-left cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="bg-white/20 text-white p-2 rounded-xl">
+                              <Search className="w-4 h-4 text-white stroke-[2.5]" />
+                            </div>
+                            <div>
+                              <span className="text-[8px] uppercase tracking-wider text-white/85 block font-bold font-mono">MAHASISWA PORTAL</span>
+                              <span className="text-xs font-bold block">🔍 Cari Barang Saya</span>
+                            </div>
+                          </div>
+                          <span className="text-[8px] bg-white text-[#4ECA78] px-2 py-1 rounded-lg font-bold">Menu Feed</span>
+                        </button>
 
-                    {/* BOTTOM NAV / ADMINISTRATIVE BAR FOR SATPAM ACCESS */}
-                    <div className="border-t border-slate-900 pt-4 pb-1 text-center">
-                      <button
-                        onClick={() => {
-                          if (isSatpamLoggedIn) {
-                            setPhoneScreen('satpam_dashboard');
-                          } else {
-                            setPhoneScreen('satpam_auth');
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-slate-500 hover:text-amber-400 transition"
-                      >
-                        <Shield className="w-3.5 h-3.5" />
-                        <span>SATPAM PORTAL (FILAMENT ADMIN)</span>
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
+                        {/* PENEMU BARANG OPTION: INSTANT NO LOGIN REQUIRED */}
+                        <button
+                          onClick={() => {
+                            setFormPhoto(PRESET_MOCK_PHOTOS[0].url);
+                            setPhoneScreen('camera');
+                          }}
+                          className="w-full bg-white hover:bg-zinc-50 text-[#111111] font-bold p-3.5 rounded-2xl border border-zinc-200 shadow-sm active:scale-98 transition flex items-center justify-between text-left cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="bg-zinc-100 text-[#111111] p-2 rounded-xl">
+                              <Camera className="w-4 h-4 text-[#111111] stroke-[2.5]" />
+                            </div>
+                            <div>
+                              <span className="text-[8px] uppercase tracking-wider text-zinc-400 block font-bold font-mono">SISI PENEMU</span>
+                              <span className="text-xs font-bold block">📸 Laporin Temuan</span>
+                            </div>
+                          </div>
+                          <span className="text-[8px] bg-[#4ECA78]/10 text-[#4ECA78] px-2 py-1 rounded-lg font-bold">⚡ Instan</span>
+                        </button>
+                      </div>
 
-                {/* 2. CAMERA VIEWFINDER SIMULATOR SCREEN */}
-                {phoneScreen === 'camera' && (
+                      {/* BOTTOM ACCESS LINK */}
+                      <div className="border-t border-zinc-200/50 pt-3 pb-1 text-center">
+                        <button
+                          onClick={() => {
+                            if (isSatpamLoggedIn) {
+                              setPhoneScreen('satpam_dashboard');
+                            } else {
+                              setPhoneScreen('satpam_auth');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 text-[9px] font-bold text-zinc-400 hover:text-zinc-600 transition cursor-pointer"
+                        >
+                          <Shield className="w-3.5 h-3.5 text-zinc-400" />
+                          <span>SATPAM PORTAL (FILAMENT ADMIN)</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {/* 2. CAMERA VIEWFINDER SCREEN */}
+                  {phoneScreen === 'camera' && (
                   <motion.div 
                     key="camera"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between bg-black text-white"
+                    className="absolute inset-0 flex flex-col justify-between bg-[#FCFAF2] text-[#111111]"
                   >
                     {/* Header Viewfinder */}
-                    <div className="p-4 flex items-center justify-between z-30 bg-black/60">
+                    <div className="p-4 flex items-center justify-between z-30 bg-white border-b border-zinc-150">
                       <button 
                         onClick={() => setPhoneScreen('landing')}
-                        className="p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 transition"
+                        className="p-1.5 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 active:scale-95 transition-all cursor-pointer shadow-sm"
                       >
-                        <ArrowLeft className="w-5 h-5 text-white" />
+                        <ArrowLeft className="w-4 h-4 text-zinc-700" />
                       </button>
-                      <span className="text-xs font-mono font-semibold tracking-wider uppercase text-amber-400">AMBIL FOTO BARANG</span>
+                      <span className="text-xs font-bold tracking-wide uppercase text-zinc-800">📸 POTRET BARANG TEMUAN</span>
                       <div className="w-8"></div>
                     </div>
 
                     {/* Viewfinder Stream Canvas Area */}
-                    <div className="flex-1 relative bg-slate-950 flex flex-col justify-center overflow-hidden">
+                    <div className="flex-1 relative bg-[#18181B] flex flex-col justify-center overflow-hidden">
                       {cameraActive ? (
                         <video 
                           ref={videoRef}
@@ -702,55 +876,77 @@ export default function App() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        // Mock Illustration Viewfinder if hardware blocked or chosen simulation
-                        <div className="p-6 text-center text-slate-400 flex flex-col items-center justify-center h-full">
-                          <div className="w-16 h-16 rounded-full bg-slate-900 flex items-center justify-center text-amber-400 border border-slate-800 mb-3 animate-pulse">
-                            <Camera className="w-8 h-8" />
+                        <div className="p-6 text-center text-white flex flex-col items-center justify-center h-full select-none">
+                          <div className="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-400 mb-4">
+                            <Camera className="w-5 h-5 animate-pulse" />
                           </div>
-                          <span className="text-xs font-semibold uppercase text-slate-300 block">SIMULASI KAMERA HP</span>
-                          <p className="text-[11px] text-slate-500 mt-1.5 px-6 leading-relaxed">
-                            Webcam diblokir oleh sandbox frame atau tidak terpasang. Ketuk tombol shutter di bawah untuk memproses foto simulasi secara instan.
+                          <span className="text-xs font-bold tracking-wide text-zinc-300 uppercase block">
+                            {cameraError ? "Akses Kamera Terbatas" : "Mengaktifkan Kamera..."}
+                          </span>
+                          <p className="text-[10px] text-zinc-400 mt-2 px-6 leading-relaxed">
+                            {cameraError 
+                              ? "Izin kamera diblokir atau webcam tidak terdeteksi. Silakan ketuk tombol Rana bulat di bawah untuk menjepret langsung contoh gambar."
+                              : "Sedang mencoba menyalakan kamera perangkat Anda..."}
                           </p>
+                          {cameraError && (
+                            <p className="text-[9px] text-zinc-500 mt-2 px-6">
+                              Atau pilih gambar kustom Anda menggunakan tombol <strong>Pilih File</strong> di kiri bawah.
+                            </p>
+                          )}
                         </div>
                       )}
 
-                      {/* Camera View Grid Lines (Camera UX Detail) */}
+                      {/* Camera View Grid Lines */}
                       <div className="absolute inset-0 pointer-events-none border border-white/5 flex flex-col justify-between">
-                        <div className="h-1/3 border-b border-white/10 flex">
-                          <div className="w-1/3 border-r border-white/10"></div>
-                          <div className="w-1/3 border-r border-white/10"></div>
+                        <div className="h-1/3 border-b border-white/5 flex">
+                          <div className="w-1/3 border-r border-white/5"></div>
+                          <div className="w-1/3 border-r border-white/5"></div>
                         </div>
-                        <div className="h-1/3 border-b border-white/10 flex">
-                          <div className="w-1/3 border-r border-white/10"></div>
-                          <div className="w-1/3 border-r border-white/10"></div>
+                        <div className="h-1/3 border-b border-white/5 flex">
+                          <div className="w-1/3 border-r border-white/5"></div>
+                          <div className="w-1/3 border-r border-white/5"></div>
                         </div>
                       </div>
                     </div>
 
-                    {/* Camera Trigger Buttons Panel */}
-                    <div className="bg-black py-6 px-8 flex items-center justify-between z-10">
-                      <button
-                        onClick={() => setCameraActive(!cameraActive)}
-                        className="text-[11px] font-semibold text-amber-400 hover:text-white transition uppercase font-mono tracking-wider"
-                      >
-                        {cameraActive ? "Mode Simulasi" : "Aktifkan Webcam"}
-                      </button>
+                    {/* Camera Trigger Buttons Panel (Playful styling) */}
+                    <div className="bg-white py-4 px-6 flex items-center justify-between z-10 border-t border-zinc-150">
+                      <label className="text-[10px] font-bold text-zinc-650 bg-zinc-100 hover:bg-zinc-200 border border-zinc-250 px-3 py-1.5 rounded-xl transition-all cursor-pointer whitespace-nowrap">
+                        Pilih File
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                              const file = e.target.files[0];
+                              const reader = new FileReader();
+                              reader.onloadend = () => {
+                                if (typeof reader.result === 'string') {
+                                  selectPresetPhoto(reader.result);
+                                }
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                        />
+                      </label>
 
                       <button
                         onClick={cameraActive ? capturePhoto : () => {
                           const randomPreset = PRESET_MOCK_PHOTOS[Math.floor(Math.random() * PRESET_MOCK_PHOTOS.length)];
                           selectPresetPhoto(randomPreset.url);
                         }}
-                        className="w-16 h-16 rounded-full bg-white border-4 border-slate-700 active:scale-95 hover:border-slate-500 transition shadow-lg flex items-center justify-center cursor-pointer"
+                        className="w-14 h-14 rounded-full bg-[#4ECA78] border border-[#4ECA78] active:scale-90 hover:scale-105 transition-all flex items-center justify-center cursor-pointer shadow-md"
                         title="Ambil Foto"
                       >
-                        <div className="w-12 h-12 rounded-full bg-zinc-100 hover:bg-white border border-slate-350 flex items-center justify-center">
-                          <div className="w-3.5 h-3.5 rounded-full bg-slate-900"></div>
+                        <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center">
+                          <div className="w-3.5 h-3.5 rounded-full bg-[#111111]"></div>
                         </div>
                       </button>
 
                       <div className="w-16 text-right">
-                        <span className="text-[9px] font-semibold text-slate-500 font-mono">1x LENS</span>
+                        <span className="text-[9px] bg-emerald-50 text-[#4ECA78] border border-emerald-500/10 px-2 py-0.5 rounded font-bold uppercase">10x Optic</span>
                       </div>
                     </div>
                   </motion.div>
@@ -760,273 +956,284 @@ export default function App() {
                 {phoneScreen === 'form' && (
                   <motion.div 
                     key="form"
-                    initial={{ opacity: 0, y: 15 }}
+                    initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between bg-zinc-950 text-white p-5 overflow-y-auto dark-scroll"
+                    className="absolute inset-0 flex flex-col justify-between bg-[#FCFAF2] text-[#111111] p-5 overflow-y-auto dark-scroll"
                   >
                     <div>
                       {/* Top bar back option */}
-                      <div className="flex items-center justify-between border-b border-zinc-900 pb-3 mb-4">
+                      <div className="flex items-center justify-between border-b border-zinc-150 pb-3 mb-4 select-none">
                         <button 
                           onClick={() => setPhoneScreen('camera')}
-                          className="flex items-center gap-1.5 text-xs text-amber-500 hover:text-white transition font-medium"
+                          className="flex items-center gap-1 text-[11px] font-bold text-zinc-700 bg-white px-3 py-1.5 border border-zinc-200 rounded-xl shadow-sm hover:bg-zinc-50 active:scale-95 transition-all"
                         >
-                          <ArrowLeft className="w-4 h-4" />
+                          <ArrowLeft className="w-3.5 h-3.5" />
                           <span>Ulang Foto</span>
                         </button>
                         
-                        {/* Interactive Countdown simulation */}
-                        <div className="flex items-center gap-1.5 bg-yellow-400/10 border border-yellow-400/20 px-2 py-0.5 rounded text-[10px] text-amber-400 font-mono">
-                          <Clock className="w-3.5 h-3.5" />
-                          <span>REKOMENDASI: {countdownTimer}s</span>
+                        {/* Interactive Steps stepper - Playful Minimalism style */}
+                        <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-500/10 px-2.5 py-1 rounded-xl text-[10px] text-[#4ECA78] font-mono font-bold">
+                          <Clock className="w-3.5 h-3.5 text-[#4ECA78] animate-pulse" />
+                          <span>DETIK: {countdownTimer}s</span>
                         </div>
                       </div>
 
-                      <h3 className="font-display font-extrabold text-lg text-white tracking-tight">Formulir Laporan Barang</h3>
-                      <p className="text-xs text-slate-400 mt-1">Otomatis diisi, instan tersimpan ke pos satpam kampus.</p>
+                      <span className="text-[10px] bg-[#4ECA78]/15 text-[#4ECA78] font-bold px-2 py-0.5 rounded-md">Step 2: Lengkapi Data</span>
+                      <h3 className="font-display font-black text-xl text-[#111111] tracking-tight mt-1.5">📝 Ciri-ciri temuan</h3>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">Lengkapi agar pemilik asli mudah mendeteksi & mengambilnya kembali!</p>
 
                       {/* Photo preview selected */}
-                      <div className="my-4 relative h-28 rounded-2xl overflow-hidden border border-zinc-800 shadow-lg">
+                      <div className="my-4 relative h-32 rounded-2xl overflow-hidden border border-zinc-200 shadow-sm">
                         <img src={formPhoto} referrerPolicy="no-referrer" alt="Barang" className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex items-end p-2 px-3">
-                          <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 leading-none">
-                            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                            FOTO TEREKAM (AUTO TIMESTAMP)
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent flex items-end p-2 px-3">
+                          <span className="text-[9px] font-mono text-[#4ECA78] font-bold flex items-center gap-1 bg-white px-2 py-0.5 rounded-full shadow-sm leading-none select-none">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#4ECA78] animate-ping"></span>
+                            DIAMANKAN
                           </span>
                         </div>
                       </div>
 
                       {/* The Actual Form Inputs */}
-                      <form onSubmit={handleReportSubmit} className="space-y-3 px-0.5">
+                      <form onSubmit={handleReportSubmit} className="space-y-4 px-0.5">
                         
                         {/* 1. Nama Barang */}
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Nama Barang Temuan</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">Nama Barang</label>
                           <input 
                             type="text"
                             required
-                            placeholder="Contoh: Kunci Honda Vario Merah"
+                            placeholder="Contoh: Kunci Motor Beat Hitam"
                             value={formItemName}
                             onChange={(e) => setFormItemName(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-850 hover:border-zinc-700 focus:border-amber-400 text-sm p-2.5 rounded-xl text-white outline-none transition"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-[#111111] font-bold outline-none shadow-sm transition-all placeholder-zinc-300"
                           />
                         </div>
 
                         {/* Kategori Barang */}
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Kategori Barang</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">Kategori Barang</label>
                           <select 
                             value={formCategory}
                             onChange={(e) => setFormCategory(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-850 hover:border-zinc-700 focus:border-amber-400 text-sm p-2.5 rounded-xl text-white outline-none cursor-pointer transition"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] text-xs p-3 rounded-xl text-zinc-800 font-bold outline-none shadow-sm cursor-pointer transition-all"
                           >
-                            <option value="Elektronik">Elektronik</option>
-                            <option value="Pakaian">Pakaian</option>
-                            <option value="Aksesoris">Aksesoris</option>
-                            <option value="Dokumen/Kartu">Dokumen/Kartu</option>
-                            <option value="Lain-lain">Lain-lain</option>
+                            <option value="Elektronik">👾 Elektronik</option>
+                            <option value="Pakaian">👕 Pakaian</option>
+                            <option value="Aksesoris">🕶️ Aksesoris</option>
+                            <option value="Dokumen/Kartu">🪪 Dokumen/Kartu</option>
+                            <option value="Lain-lain">📦 Lain-lain</option>
                           </select>
                         </div>
 
                         {/* 2. Lokasi */}
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Lokasi Detail Ditemukan</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">Lokasi Ditemukan</label>
                           <input 
                             type="text"
                             required
-                            placeholder="Contoh: Meja GKB 1 Lt. 3"
+                            placeholder="Contoh: Meja Depan Kantin lt.2"
                             value={formLocation}
                             onChange={(e) => setFormLocation(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-850 hover:border-zinc-700 focus:border-amber-400 text-sm p-2.5 rounded-xl text-white outline-none transition"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-[#111111] font-bold outline-none shadow-sm transition-all placeholder-zinc-300"
                           />
                         </div>
 
                         {/* 3. Deskripsi Singkat */}
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Deskripsi & Ciri (Opsional)</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">📝 Deskripsi Fisik</label>
                           <textarea 
                             rows={2}
-                            placeholder="Contoh: Ada lecet kecil, logo karet honda merah."
+                            placeholder="Contoh: Ada gantungan kucing warna merah muda..."
                             value={formDescription}
                             onChange={(e) => setFormDescription(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-850 hover:border-zinc-700 focus:border-amber-400 text-xs p-2.5 rounded-xl text-white outline-none resize-none transition"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-[#111111] font-bold outline-none resize-none shadow-sm transition-all placeholder-zinc-300"
                           ></textarea>
                         </div>
 
                         {/* 4. Radio Button Penitipan Barang Pos Satpam */}
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Titipkan Di Pos Satpam:</label>
-                          <div className="grid grid-cols-1 gap-2 mt-1">
-                            {securityPosts.map((post) => (
-                              <label 
-                                key={post.id} 
-                                className={`flex items-start gap-2.5 p-2 rounded-xl border text-left cursor-pointer transition ${
-                                  formPostId === post.id 
-                                    ? 'bg-amber-500/10 border-amber-400 text-white' 
-                                    : 'bg-zinc-900/50 border-zinc-900 text-slate-400'
-                                }`}
-                              >
-                                <input 
-                                  type="radio"
-                                  name="form_security_post"
-                                  value={post.id}
-                                  checked={formPostId === post.id}
-                                  onChange={() => setFormPostId(post.id)}
-                                  className="mt-0.5 accent-amber-400"
-                                />
-                                <div>
-                                  <span className="text-[11px] block font-semibold leading-none">{post.post_name}</span>
-                                  <span className="text-[9px] opacity-70 block mt-0.5 mt-1">Diarsipkan di pendaratan ini</span>
-                                </div>
-                              </label>
-                            ))}
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">📍 Dititipkan di Mana?</label>
+                          <div className="grid grid-cols-1 gap-2.5 mt-1">
+                            {securityPosts.map((post) => {
+                              const isGerbang = post.post_name.toLowerCase().includes('gerbang');
+                              const shortLabel = isGerbang ? "Satpam Gerbang Utama" : "satpam deket parkiran";
+                              const isSelected = formPostId === post.id;
+                              
+                              return (
+                                <label 
+                                  key={post.id} 
+                                  className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                                    isSelected 
+                                      ? 'bg-emerald-50/60 border-[#4ECA78] shadow-sm' 
+                                      : 'bg-white border-zinc-200'
+                                  }`}
+                                >
+                                  <input 
+                                    type="radio"
+                                    name="form_security_post"
+                                    value={post.id}
+                                    checked={isSelected}
+                                    onChange={() => setFormPostId(post.id)}
+                                    className="mt-1 w-4 h-4 cursor-pointer accent-[#4ECA78]"
+                                  />
+                                  <div>
+                                    <span className={`text-xs block font-bold leading-none ${isSelected ? 'text-[#4ECA78]' : 'text-zinc-800'}`}>{shortLabel}</span>
+                                    <span className="text-[9.5px] font-medium text-zinc-400 block mt-1">{post.post_name}</span>
+                                  </div>
+                                </label>
+                              );
+                            })}
                           </div>
                         </div>
 
                         {/* Submission Trigger */}
-                        <div className="pt-4">
+                        <div className="pt-3">
                           <button
                             type="submit"
                             disabled={isSubmitting || !formItemName || !formLocation}
-                            className={`w-full p-3.5 rounded-xl font-bold font-display tracking-wide text-sm flex items-center justify-center gap-2 cursor-pointer transition ${
+                            className={`w-full p-4 rounded-xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-pointer transition-all ${
                               formItemName && formLocation
-                                ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 active:scale-98'
-                                : 'bg-zinc-900 text-zinc-600 border border-zinc-850 cursor-not-allowed'
+                                ? 'bg-[#4ECA78] hover:bg-[#3db866] text-white'
+                                : 'bg-zinc-100 text-zinc-400 border border-zinc-200 cursor-not-allowed'
                             }`}
                           >
                             {isSubmitting ? (
                               <>
                                 <RefreshCw className="w-4 h-4 animate-spin" />
-                                <span>Mengamankan Laporan...</span>
+                                <span>Menyimpan ke Database...</span>
                               </>
                             ) : (
-                              <span>Laporkan Barang Temuan</span>
+                              <>
+                                <CheckCircle className="w-4 h-4 stroke-[2.5]" />
+                                <span>KIRIM LAPORAN SEKARANG</span>
+                              </>
                             )}
                           </button>
                         </div>
 
-                        {/* Help prompt about automatic timestamp */}
-                        <p className="text-[9px] text-slate-500 text-center font-medium font-mono leading-relaxed mt-1">
-                          Sistem otomatis merekam waktu sekarang ({new Date().toISOString().replace('T', ' ').substring(0, 19)}) dari browser. Anda tidak perlu menginputnya secara manual.
+                        <p className="text-[8.5px] text-zinc-400 text-center font-bold tracking-tight uppercase select-none font-mono">
+                          WAKTU SEKARANG: {new Date().toISOString().replace('T', ' ').substring(0, 16)} (AUTO)
                         </p>
                       </form>
                     </div>
-
-                    {/* SUBMISSION SENSATIONAL POPUP OVERLAY */}
-                    <AnimatePresence>
-                      {submissionSuccess && (
-                        <motion.div 
-                          initial={{ opacity: 0, scale: 0.9 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0 }}
-                          className="absolute inset-x-4 top-20 bg-slate-900 border border-emerald-500 rounded-3xl p-5 shadow-2xl z-50 text-center flex flex-col items-center"
-                        >
-                          <div className="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center border border-emerald-400/20 mb-3 text-2xl">
-                            ✓
-                          </div>
-                          <h4 className="font-display font-bold text-base text-white">Laporan Terkirim Instan!</h4>
-                          <p className="text-[11px] text-slate-400 mt-1 mx-2">
-                            Laporan Berhasil disimpan ke basis data kampus sebagai barang <strong>Tersedia</strong>.
-                          </p>
-
-                          {lastReportedItem && (
-                            <div className="bg-slate-950 p-2.5 rounded-xl border border-zinc-900 w-full mt-3 text-left">
-                              <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest block">BARANG DIARSIP:</span>
-                              <span className="text-xs text-white block mt-0.5 font-bold truncate">📦 {lastReportedItem.item_name}</span>
-                              <span className="text-[10px] text-slate-400 block mt-1 leading-none text-amber-400">📍 Di: {lastReportedItem.found_location}</span>
-                            </div>
-                          )}
-
-                          <button
-                            onClick={resetReportForm}
-                            className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold p-2.5 rounded-xl text-xs mt-4 transition cursor-pointer"
-                          >
-                            Tutup & Kembali Ke Beranda
-                          </button>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </motion.div>
+                )}
+
+                {/* SUBMISSION SENSATIONAL POPUP OVERLAY */}
+                {phoneScreen === 'form' && (
+                  <AnimatePresence>
+                    {submissionSuccess && (
+                      <motion.div 
+                        initial={{ opacity: 0, scale: 0.92 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="absolute inset-x-4 top-24 bg-white border border-zinc-200 rounded-3xl p-5 shadow-xl z-50 text-center flex flex-col items-center select-none"
+                      >
+                        <div className="w-12 h-12 bg-emerald-50 text-[#4ECA78] rounded-full flex items-center justify-center border border-emerald-500/10 mb-3 text-2xl font-black">
+                          ✓
+                        </div>
+                        <h4 className="font-display font-bold text-base text-zinc-800">Laporan Dikirim! ⚡</h4>
+                        <p className="text-[11px] text-zinc-400 mt-1 mx-2 leading-relaxed font-semibold">
+                          Laporan temuan anda berhasil diarsipkan secara realtime dengan status <span className="text-[#4ECA78] font-bold">Tersedia</span>.
+                        </p>
+
+                        {lastReportedItem && (
+                          <div className="bg-zinc-50 p-3.5 rounded-2xl border border-zinc-100 w-full mt-3.5 text-left">
+                            <span className="text-[8px] font-bold text-zinc-400 uppercase tracking-widest block font-mono">DETAIL ARSIP:</span>
+                            <span className="text-xs text-zinc-800 block mt-1 font-bold truncate">📦 {lastReportedItem.item_name}</span>
+                            <span className="text-[10px] text-zinc-400 block mt-1 font-semibold leading-none">📍 Dititipkan di Satpam Pos</span>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={resetReportForm}
+                          className="w-full bg-[#4ECA78] hover:bg-[#3db866] text-white font-bold py-3.5 px-4 rounded-xl text-xs mt-4 transition-all cursor-pointer shadow-sm"
+                        >
+                          Tutup & Kembali
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 )}
 
                 {/* 4. MAHASISWA AUTH LOGIN SCREEN */}
                 {phoneScreen === 'student_auth' && (
                   <motion.div 
                     key="student_auth"
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between p-6 bg-slate-950 text-slate-100"
+                    className="absolute inset-0 flex flex-col justify-between p-6 bg-[#FCFAF2] text-[#111111]"
                   >
                     <div>
                       {/* Top back */}
                       <button 
                         onClick={() => setPhoneScreen('landing')}
-                        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition py-1"
+                        className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 bg-white px-3 py-1.5 border border-zinc-200 rounded-xl shadow-sm hover:bg-zinc-50 active:scale-95 transition-all cursor-pointer mb-2"
                       >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>Kanal Beranda</span>
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Ke Beranda</span>
                       </button>
 
-                      <div className="my-8 text-center">
-                        <div className="w-12 h-12 bg-slate-900 text-amber-400 rounded-xl flex items-center justify-center border border-slate-800 mx-auto text-lg mb-2">
+                      <div className="my-6 text-center bg-white border border-zinc-200 p-5 rounded-3xl shadow-sm select-none">
+                        <div className="w-11 h-11 bg-emerald-50 text-[#4ECA78] rounded-full flex items-center justify-center border border-emerald-500/10 mx-auto text-lg mb-2">
                           🎓
                         </div>
-                        <h3 className="font-display font-bold text-lg text-white">Login Mahasiswa</h3>
-                        <p className="text-xs text-slate-400 mt-1 max-w-[220px] mx-auto">
-                          Wajib menggunakan akun email resmi dari kampus (.ac.id atau .edu)
+                        <h3 className="font-display font-bold text-base text-zinc-800">Login Mahasiswa</h3>
+                        <p className="text-[11px] text-zinc-400 font-semibold mt-1 max-w-[210px] mx-auto leading-relaxed">
+                          Gunakan akun email resmi kampus (.ac.id) untuk berinteraksi di portal.
                         </p>
                       </div>
 
                       {/* Credentials Input */}
                       <form onSubmit={handleStudentLogin} className="space-y-4">
                         <div>
-                          <label className="block text-[10px] font-mono font-bold uppercase text-slate-400 tracking-wider mb-1">EMAIL KAMPUS</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">EMAIL KAMPUS</label>
                           <input 
                             type="email"
                             required
                             placeholder="budi@student.unisba.ac.id"
                             value={studentEmail}
                             onChange={(e) => setStudentEmail(e.target.value)}
-                            className="w-full bg-slate-900 border border-slate-800 focus:border-amber-400 text-sm p-3 rounded-xl text-white outline-none transition font-sans"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-[#111111] font-bold outline-none shadow-sm transition-all placeholder-zinc-300"
                           />
-                          <p className="text-[10px] text-zinc-500 mt-1 leading-normal font-mono">
-                            Contoh pengujian: <span className="text-amber-400">mahasiswa@unisba.ac.id</span> atau <span className="text-amber-400">budi@student.ui.ac.id</span>
+                          <p className="text-[10px] text-zinc-400 mt-1 leading-normal font-mono">
+                            Contoh uji coba: <span className="bg-emerald-50 border border-emerald-500/10 px-1 rounded text-[#4ECA78] font-bold">mahasiswa@unisba.ac.id</span>
                           </p>
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-mono font-bold uppercase text-slate-400 tracking-wider mb-1">KATA SANDI</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">KATA SANDI</label>
                           <input 
                             type="password"
                             required
                             placeholder="••••••••"
                             defaultValue="passwordstudent"
-                            className="w-full bg-slate-900 border border-slate-800 focus:border-amber-400 text-sm p-3 rounded-xl text-white outline-none transition"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-zinc-800 outline-none shadow-sm transition-all"
                           />
                         </div>
 
                         {studentEmailError && (
-                          <div className="p-3 rounded-xl bg-red-400/10 border border-red-500/20 text-[11px] text-red-400 flex items-start gap-2 leading-relaxed">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div className="p-3 rounded-xl bg-rose-50 border border-rose-500/10 text-[10px] text-rose-500 font-bold flex items-start gap-2 leading-tight shadow-sm">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
                             <span>{studentEmailError}</span>
                           </div>
                         )}
 
                         <button 
                           type="submit"
-                          className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold p-3.5 rounded-xl text-sm transition font-display uppercase tracking-wider"
+                          className="w-full bg-[#4ECA78] hover:bg-[#3db866] text-white font-bold py-3.5 px-4 rounded-xl text-xs transition-all cursor-pointer shadow-sm uppercase tracking-wide"
                         >
                           Masuk Ke Feed Penemuan
                         </button>
                       </form>
                     </div>
 
-                    <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 text-[10px] text-slate-400 leading-normal flex items-start gap-2">
-                      <Info className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="bg-white p-3 border border-zinc-200 rounded-2xl text-[10px] text-zinc-400 font-semibold leading-relaxed flex items-start gap-2 shadow-sm">
+                      <Info className="w-4 h-4 text-[#4ECA78] shrink-0 mt-0.5" />
                       <span>
-                        Sistem otentikasi menggunakan filter regular expression pada server backend PHP (Laravel 12 Middleware) untuk menjamin validitas kepemilikan.
+                        Sistem diproteksi gerbang validasi regex middleware untuk menjamin kredibilitas klaim penemuan.
                       </span>
                     </div>
                   </motion.div>
@@ -1039,30 +1246,30 @@ export default function App() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between bg-black text-slate-100"
+                    className="absolute inset-0 flex flex-col justify-between bg-[#FCFAF2] text-[#111111]"
                   >
                     {/* Sticky Feed Header */}
-                    <div className="p-4 bg-zinc-950 border-b border-zinc-900 flex items-center gap-3.5 z-30">
+                    <div className="p-4 bg-white border-b border-zinc-150 flex items-center gap-3 z-30 select-none">
                       <button 
                         onClick={() => setPhoneScreen('landing')}
-                        className="p-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 transition shrink-0"
-                        title="Kembali ke Beranda"
+                        className="p-1.5 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 active:scale-95 transition-all shrink-0 cursor-pointer shadow-sm"
+                        title="Kembali"
                       >
-                        <ArrowLeft className="w-4 h-4 text-white" />
+                        <ArrowLeft className="w-4 h-4 text-zinc-700" />
                       </button>
                       <div className="flex-grow min-w-0">
                         <div className="flex items-center gap-1">
-                          <span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse"></span>
-                          <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase">L&F LOCKET GRID</span>
+                          <span className="w-2 h-2 bg-[#4ECA78] rounded-full animate-pulse"></span>
+                          <span className="text-[9px] font-bold text-zinc-400 tracking-wider uppercase">LEMANT KAMPUS FEED 👀</span>
                         </div>
-                        <h4 className="font-display font-extrabold text-base text-white tracking-tight -mt-0.5">Barang Temuan</h4>
+                        <h4 className="font-display font-bold text-base text-zinc-800 tracking-tight -mt-0.5">Barang Temuan</h4>
                       </div>
 
                       {/* Logout option or user initials */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 select-none">
                         <div 
                           title={`Logged in as ${studentName} (${studentEmail})`}
-                          className="w-8 h-8 rounded-full bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shadow"
+                          className="w-7 h-7 rounded-full bg-emerald-50 text-[#4ECA78] font-bold text-[11px] flex items-center justify-center border border-emerald-500/10"
                         >
                           {studentName.charAt(0)}
                         </div>
@@ -1071,59 +1278,59 @@ export default function App() {
                             setIsStudentLoggedIn(false);
                             setPhoneScreen('landing');
                           }}
-                          className="text-[10px] bg-slate-900 text-slate-400 hover:text-white px-2 py-1 rounded-md"
+                          className="text-[9px] font-bold bg-zinc-100 hover:bg-zinc-200 text-zinc-600 px-2 py-1 rounded-lg cursor-pointer transition-colors"
                         >
-                          Selesai
+                          Keluar
                         </button>
                       </div>
                     </div>
 
                     {/* Integrated dynamic filters bar inside smartphone screen */}
-                    <div className="bg-zinc-900/90 p-3 border-b border-zinc-950 flex flex-col gap-2 z-20">
+                    <div className="bg-white p-3 border-b border-zinc-150 flex flex-col gap-2.5 z-20 select-none">
                       
                       {/* Search items bar */}
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input 
                           type="text"
-                          placeholder="Cari dompet, jaket, dll..."
+                          placeholder="Cari dompet, jas lab, kunci..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full bg-black border border-zinc-800 hover:border-zinc-700 text-xs text-white p-2 pl-8 rounded-lg outline-none transition"
+                          className="w-full bg-[#FCFAF2] border border-zinc-200 text-xs text-zinc-800 font-bold p-2.5 pl-9 rounded-xl outline-none placeholder-zinc-300 focus:bg-white focus:border-[#4ECA78] transition-all"
                         />
                         {searchQuery && (
-                          <button onClick={() => setSearchQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white">
+                          <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 font-bold hover:text-zinc-650 cursor-pointer">
                             ✕
                           </button>
                         )}
                       </div>
 
                       {/* Dropdown Filters (Pos Satpam, Kategori & Date) */}
-                      <div className="grid grid-cols-3 gap-1 text-[9px]">
+                      <div className="grid grid-cols-3 gap-1.5 text-[9px] font-bold">
                         
                         {/* Pos dropdown */}
                         <select
                           value={filterPost}
                           onChange={(e) => setFilterPost(e.target.value)}
-                          className="bg-black border border-zinc-800 text-zinc-400 text-[9px] p-1.5 rounded outline-none cursor-pointer truncate"
+                          className="bg-[#FCFAF2] border border-zinc-200 text-zinc-700 text-[9px] p-2 rounded-lg outline-none cursor-pointer truncate hover:bg-zinc-50 focus:border-[#4ECA78]"
                         >
-                          <option value="all">Semua Pos</option>
-                          <option value="1">Pos Gerbang</option>
-                          <option value="2">Pos Parkir</option>
+                          <option value="all">📍 Semua Pos</option>
+                          <option value="1">🚪 Pos Gerbang</option>
+                          <option value="2">🚗 Pos Parkir</option>
                         </select>
 
                         {/* Category filter dropdown */}
                         <select
                           value={filterCategory}
                           onChange={(e) => setFilterCategory(e.target.value)}
-                          className="bg-black border border-zinc-800 text-zinc-400 text-[9px] p-1.5 rounded outline-none cursor-pointer truncate"
+                          className="bg-[#FCFAF2] border border-zinc-200 text-zinc-700 text-[9px] p-2 rounded-lg outline-none cursor-pointer truncate hover:bg-zinc-50 focus:border-[#4ECA78]"
                         >
-                          <option value="all">Semua Jenis</option>
-                          <option value="Elektronik">Elektronik</option>
-                          <option value="Pakaian">Pakaian</option>
-                          <option value="Aksesoris">Aksesoris</option>
-                          <option value="Dokumen/Kartu">Dokumen/Kartu</option>
-                          <option value="Lain-lain">Lain-lain</option>
+                          <option value="all">📦 Semua Jenis</option>
+                          <option value="Elektronik">👾 Elektronik</option>
+                          <option value="Pakaian">👕 Pakaian</option>
+                          <option value="Aksesoris">🕶️ Aksesoris</option>
+                          <option value="Dokumen/Kartu">🪪 Dokumen</option>
+                          <option value="Lain-lain">📦 Lain-lain</option>
                         </select>
 
                         {/* Date Picker */}
@@ -1131,101 +1338,118 @@ export default function App() {
                           type="date"
                           value={filterDate}
                           onChange={(e) => setFilterDate(e.target.value)}
-                          className="bg-black border border-zinc-800 text-zinc-400 text-[9px] p-1.5 rounded outline-none cursor-pointer"
+                          className="bg-[#FCFAF2] border border-zinc-200 text-zinc-700 text-[9px] p-1.5 rounded-lg outline-none cursor-pointer hover:bg-zinc-50 focus:border-[#4ECA78]"
                         />
                       </div>
 
                       {filterDate && (
-                        <div className="flex items-center justify-between text-[8px] uppercase tracking-wider text-amber-400 bg-amber-500/5 px-2 py-1 rounded border border-amber-500/10 -mt-0.5">
-                          <span>Filter Tanggal Aktif: {filterDate}</span>
-                          <button onClick={() => setFilterDate('')} className="font-bold underline text-[9px]">Hapus</button>
+                        <div className="flex items-center justify-between text-[8px] tracking-wide text-[#4ECA78] bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-500/10 -mt-1 select-none">
+                          <span className="font-bold">Filter Tanggal: {filterDate}</span>
+                          <button onClick={() => setFilterDate('')} className="font-bold underline text-[9px] cursor-pointer">Hapus</button>
                         </div>
                       )}
                     </div>
 
                     {/* VERTICAL FEED CONTAINER */}
-                    <div className="flex-1 overflow-y-auto p-4 space-y-5" style={{ backgroundColor: '#09090b' }}>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4" style={{ backgroundColor: '#FCFAF2' }}>
                       
                       {filteredStudentFeedItems.length > 0 ? (
-                        filteredStudentFeedItems.map((item) => (
-                          <motion.div 
-                            key={item.id}
-                            initial={{ y: 20, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            className="bg-zinc-900 rounded-[28px] overflow-hidden border border-zinc-850 shadow-2xl flex flex-col group cursor-pointer hover:border-zinc-750 transition"
-                            onClick={() => {
-                              setViewingItem(item);
-                              setPhoneScreen('student_detail');
-                            }}
-                          >
-                            {/* Focus Image Card Area (Locket Style) */}
-                            <div className="relative aspect-square w-full bg-zinc-950 overflow-hidden">
-                              <img 
-                                src={item.photo} 
-                                referrerPolicy="no-referrer"
-                                alt={item.item_name} 
-                                className="w-full h-full object-cover transform hover:scale-105 transition duration-550" 
-                              />
-                              
-                              {/* Relative Time overlay Badge */}
-                              <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/5 flex items-center gap-1.5 max-w-[55%]">
-                                <Clock className="w-3 h-3 text-amber-500 shrink-0" />
-                                <span className="text-[10px] font-mono font-medium text-slate-100 truncate">
-                                  {getRelativeTimeInIndonesian(item.found_at)}
-                                </span>
-                              </div>
+                        filteredStudentFeedItems.map((item) => {
+                          const isBookmarked = savedItemIds.includes(item.id);
+                          return (
+                            <motion.div 
+                              key={item.id}
+                              initial={{ y: 15, opacity: 0 }}
+                              animate={{ y: 0, opacity: 1 }}
+                              className="bg-white rounded-2xl overflow-hidden border border-zinc-150 shadow-sm flex flex-col group cursor-pointer hover:border-zinc-300 transition-all duration-200 relative"
+                              onClick={() => {
+                                setViewingItem(item);
+                                setPhoneScreen('student_detail');
+                              }}
+                            >
+                              {/* Focus Image Card Area (Locket Style - Square) */}
+                              <div className="relative aspect-square w-full bg-zinc-100 overflow-hidden border-b border-zinc-100">
+                                <img 
+                                  src={item.photo} 
+                                  referrerPolicy="no-referrer"
+                                  alt={item.item_name} 
+                                  className="w-full h-full object-cover transform scale-100 group-hover:scale-[1.015] transition-transform duration-300" 
+                                />
+                                
+                                {/* Absolute Bookmark Trigger Sticker */}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleSaveItem(item.id);
+                                  }}
+                                  className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm border border-zinc-150 flex items-center justify-center shadow-sm hover:bg-white active:scale-90 transition-all cursor-pointer z-10"
+                                >
+                                  <Heart className={`w-4 h-4 transition-colors ${isBookmarked ? 'fill-rose-500 text-rose-500' : 'text-zinc-650'}`} />
+                                </button>
 
-                              {/* Category Overlay Badge */}
-                              {item.category && (
-                                <div className="absolute top-3 right-3 bg-amber-500/90 text-slate-950 font-black text-[9px] px-2.5 py-1 rounded-full border border-amber-400 shadow uppercase tracking-wide">
-                                  {item.category}
+                                {/* Relative Time overlay Badge */}
+                                <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-full border border-zinc-150 shadow-sm flex items-center gap-1.5 max-w-[65%] shrink-0">
+                                  <Clock className="w-3 h-3 text-[#4ECA78] shrink-0" />
+                                  <span className="text-[9px] font-bold text-zinc-700 truncate">
+                                    {getRelativeTimeInIndonesian(item.found_at)}
+                                  </span>
                                 </div>
-                              )}
 
-                              {/* Target Safe Location Marker */}
-                              <div className="absolute bottom-3 left-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/5 flex items-center gap-1 max-w-[90%]">
-                                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                                <span className="text-[10px] font-medium text-slate-200 truncate">
-                                  {item.found_location}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Brief Info Row */}
-                            <div className="p-4 flex flex-col justify-between">
-                              <div>
-                                <h5 className="font-display font-bold text-sm text-white leading-snug truncate">
-                                  {item.item_name}
-                                </h5>
-                                <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">
-                                  {item.description}
-                                </p>
+                                {/* Target Safe Location Marker */}
+                                <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-full border border-zinc-150 shadow-sm flex items-center gap-1 max-w-[85%]">
+                                  <MapPin className="w-3 h-3 text-[#4ECA78] shrink-0" />
+                                  <span className="text-[9px] font-bold text-zinc-750 truncate">
+                                    {item.found_location}
+                                  </span>
+                                </div>
                               </div>
 
-                              {/* Footer Pos Penitipan */}
-                              <div className="border-t border-zinc-850/60 mt-3 pt-3 flex items-center justify-between text-[10px] text-slate-400">
-                                <span className="text-[9px] uppercase tracking-wider font-semibold text-zinc-500">TITIP DI POS:</span>
-                                <span className="text-amber-400 font-bold truncate max-w-[130px]" title={item.security_post_id === 1 ? 'Gerbang Utama' : 'Parkiran'}>
-                                  {item.security_post_id === 1 ? '📌 Depan Gerbang' : '📌 Gedung Parkir'}
-                                </span>
+                              {/* Brief Info Row */}
+                              <div className="p-4 flex flex-col justify-between bg-white text-[#111111]">
+                                <div>
+                                  <div className="flex items-center gap-2 mb-1">
+                                    {item.category && (
+                                      <span className="text-[9px] bg-zinc-100 text-zinc-400 font-bold px-2 py-0.5 rounded">
+                                        {item.category}
+                                      </span>
+                                    )}
+                                    <span className="text-[9px] bg-emerald-50 text-[#4ECA78] font-bold px-2 py-0.5 rounded">
+                                      Tersedia
+                                    </span>
+                                  </div>
+                                  <h5 className="font-display font-bold text-base text-zinc-800 leading-tight truncate">
+                                    {item.item_name}
+                                  </h5>
+                                  <p className="text-xs text-zinc-400 mt-1 line-clamp-2 leading-relaxed">
+                                    {item.description}
+                                  </p>
+                                </div>
+
+                                {/* Footer Pos Penitipan */}
+                                <div className="border-t border-zinc-100 mt-3 pt-3 flex items-center justify-between text-[10px]">
+                                  <span className="text-[9px] uppercase tracking-wide font-mono font-bold text-zinc-400">DITITIP DI:</span>
+                                  <span className="text-zinc-500 bg-zinc-50 border border-zinc-100 font-bold px-2 py-0.5 rounded-lg truncate max-w-[150px]">
+                                    {item.security_post_id === 1 ? '🚪 Pos Gerbang Utama' : '🚗 Pos Parkir Fasilkom'}
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                          </motion.div>
-                        ))
+                            </motion.div>
+                          );
+                        })
                       ) : (
-                        <div className="flex flex-col items-center justify-center p-8 text-center text-slate-500 h-64">
-                          <div className="text-3xl mb-1.5">🔍</div>
-                          <span className="text-xs font-bold text-slate-300">Tidak Ada Laporan</span>
-                          <p className="text-[10px] mt-1 max-w-[170px]">
-                            Tidak ada barang temuan yang bersesuaian dengan query Anda saat ini.
+                        <div className="flex flex-col items-center justify-center p-8 text-center text-zinc-400 h-60 border border-zinc-150 bg-white rounded-3xl shadow-sm">
+                          <span className="text-3xl mb-1.5">📭</span>
+                          <span className="text-[13px] font-bold text-zinc-700">Tidak ada penemuan</span>
+                          <p className="text-[11px] text-zinc-400 mt-1 max-w-[190px] leading-relaxed">
+                            Coba sesuaikan kata kunci atau bersihkan filter pencarian anda.
                           </p>
                         </div>
                       )}
                     </div>
 
                     {/* Bottom stats layout */}
-                    <div className="bg-zinc-950 p-2.5 text-center text-[10px] text-slate-500 font-semibold border-t border-zinc-900">
-                      Total: {filteredStudentFeedItems.length} Barang Tersedia di Kampus
+                    <div className="bg-white p-3.5 text-center text-[9px] text-zinc-400 font-bold font-mono border-t border-zinc-150 select-none uppercase tracking-wide">
+                      ⚡ Menampilkan {filteredStudentFeedItems.length} arsip barang di pos satpam
                     </div>
                   </motion.div>
                 )}
@@ -1234,44 +1458,44 @@ export default function App() {
                 {phoneScreen === 'student_detail' && viewingItem && (
                   <motion.div 
                     key="student_detail"
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between bg-zinc-950 text-slate-100 p-4 overflow-y-auto dark-scroll"
+                    className="absolute inset-0 flex flex-col justify-between bg-[#FCFAF2] text-[#111111] p-4 overflow-y-auto dark-scroll select-none"
                   >
                     <div>
                       {/* Navigation return */}
                       <button 
                         onClick={() => {
                           setViewingItem(null);
-                          setPhoneScreen('student_feed');
+                          setPhoneScreen(detailReturnScreen);
                         }}
-                        className="flex items-center gap-1.5 text-xs text-amber-500 font-semibold py-1 mb-4"
+                        className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 bg-white px-3 py-1.5 border border-zinc-200 rounded-xl shadow-sm hover:bg-zinc-50 active:scale-95 transition-all cursor-pointer mb-4"
                       >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>Kanal Feed</span>
+                        <ArrowLeft className="w-4 h-4 text-zinc-400" />
+                        <span>{detailReturnScreen === 'satpam_dashboard' ? "Kembali ke Dashboard" : "Balik ke Feed"}</span>
                       </button>
 
-                      <div className="rounded-2xl overflow-hidden border border-zinc-800 shadow-xl max-h-56 relative bg-zinc-900">
+                      <div className="rounded-2xl overflow-hidden border border-zinc-200 shadow-sm max-h-56 relative bg-zinc-100">
                         <img src={viewingItem.photo} referrerPolicy="no-referrer" alt={viewingItem.item_name} className="w-full h-full object-cover" />
                         
                         {/* Secure Verification */}
-                        <div className="absolute top-2.5 right-2.5 bg-emerald-500 text-slate-950 font-bold text-[9px] px-2 py-0.5 rounded-full flex items-center gap-1 shadow-md">
+                        <div className="absolute top-3 right-3 bg-emerald-50 text-[#4ECA78] font-bold text-[10px] px-3 py-1 border border-emerald-500/10 rounded-full flex items-center gap-1">
                           <Check className="w-3 h-3 stroke-[3]" />
                           <span>TERSEDIA</span>
                         </div>
                       </div>
 
-                      <div className="space-y-4 mt-4">
+                      <div className="space-y-4 mt-5">
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0 flex-1">
-                            <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest block">NAMA BARANG</span>
-                            <h4 className="font-display font-extrabold text-base text-white mt-0.5 leading-snug break-words">{viewingItem.item_name}</h4>
+                            <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">NAMA BARANG</span>
+                            <h4 className="font-display font-bold text-base text-zinc-800 mt-0.5 leading-tight break-words">{viewingItem.item_name}</h4>
                           </div>
                           {viewingItem.category && (
                             <div className="shrink-0 text-right">
-                              <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest block">KATEGORI</span>
-                              <span className="inline-block mt-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-md">
+                              <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">KATEGORI</span>
+                              <span className="inline-block mt-1 bg-zinc-100 text-zinc-500 text-[10px] font-bold px-2 py-0.5 rounded">
                                 {viewingItem.category}
                               </span>
                             </div>
@@ -1279,37 +1503,37 @@ export default function App() {
                         </div>
 
                         {/* Location found details */}
-                        <div className="grid grid-cols-2 gap-3 bg-zinc-900/50 p-3 rounded-xl border border-zinc-900">
+                        <div className="grid grid-cols-2 gap-3 bg-white p-3 rounded-2xl border border-zinc-150 shadow-sm">
                           <div>
-                            <span className="text-[8px] font-mono text-zinc-500 uppercase tracking-widest block">LOKASI PENEMUAN</span>
-                            <span className="text-xs text-slate-200 block font-semibold mt-0.5 truncate">{viewingItem.found_location}</span>
+                            <span className="text-[8px] font-bold text-zinc-400 uppercase tracking-wider block">LOKASI PENEMUAN</span>
+                            <span className="text-xs text-zinc-700 block font-bold mt-1 truncate">📍 {viewingItem.found_location}</span>
                           </div>
                           <div>
-                            <span className="text-[8px] font-mono text-zinc-500 uppercase tracking-widest block">WAKTU DITEMUKAN</span>
-                            <span className="text-xs text-amber-400 block font-semibold mt-0.5 truncate">{new Date(viewingItem.found_at).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', hour:'numeric', minute:'numeric'})}</span>
+                            <span className="text-[8px] font-bold text-zinc-400 uppercase tracking-wider block">WAKTU TERCATAT</span>
+                            <span className="text-xs text-zinc-700 block font-bold mt-1 truncate">📅 {new Date(viewingItem.found_at).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', hour:'numeric', minute:'numeric'})}</span>
                           </div>
                         </div>
 
                         {/* Longer Description block */}
                         <div>
-                          <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest block">DESKRIPSI FISIK & CIRI</span>
-                          <p className="text-xs text-zinc-300 mt-1 bg-zinc-900/40 p-3 rounded-xl border border-zinc-900 leading-relaxed font-sans">
+                          <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block">💡 CIRI-CIRI FISIK DESKRIPSI</span>
+                          <p className="text-xs text-zinc-650 font-medium mt-1 bg-white p-3.5 rounded-2xl border border-zinc-150 leading-relaxed shadow-sm">
                             {viewingItem.description}
                           </p>
                         </div>
 
                         {/* Crucial: Di mana barang disimpan? */}
-                        <div className="bg-amber-500/10 border-2 border-amber-500/30 p-4 rounded-2xl flex items-start gap-3">
-                          <div className="bg-amber-500 text-slate-950 p-2 rounded-xl text-xs font-bold font-mono">
-                            POS
+                        <div className="bg-emerald-50/50 border border-emerald-500/15 p-4 rounded-2xl flex items-start gap-3 shadow-sm">
+                          <div className="bg-white text-[#4ECA78] p-2 border border-emerald-500/10 rounded-xl text-[10px] font-bold select-none">
+                            LOKASI
                           </div>
                           <div>
-                            <span className="text-[9px] font-mono text-amber-400 uppercase tracking-widest block font-bold leading-none">POS PENJEMPUTAN BARANG:</span>
-                            <span className="text-sm font-bold block text-white mt-1 leading-snug">
-                              {viewingItem.security_post_id === 1 ? "Satpam Depan Gerbang Utama" : "Satpam Dekat Gedung Parkir"}
+                            <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider block leading-none">POS PENITIPAN AKTIF</span>
+                            <span className="text-xs font-bold block text-zinc-800 mt-1 leading-tight">
+                              {viewingItem.security_post_id === 1 ? "🎒 Satpam Belakang Gerbang Utama" : "🚘 Satpam Dekat Gedung Parkir Depan"}
                             </span>
-                            <p className="text-[10px] text-zinc-400 mt-1 leading-normal">
-                              Silakan temui petugas Satpam jaga di pos tersebut, sebutkan nama barang, dan tunjukkan kartu identitas mahasiswa Anda untuk verifikasi pencocokan.
+                            <p className="text-[10px] text-zinc-400 mt-1.5 leading-relaxed font-semibold">
+                              Silakan kunjungi pos di atas. Cocokkan identitas kepemilikan barang dengan koordinator satpam jaga membawa KTM anda!
                             </p>
                           </div>
                         </div>
@@ -1320,11 +1544,11 @@ export default function App() {
                       <button 
                         onClick={() => {
                           setViewingItem(null);
-                          setPhoneScreen('student_feed');
+                          setPhoneScreen(detailReturnScreen);
                         }}
-                        className="w-full bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-3 px-4 rounded-xl text-xs transition uppercase tracking-wider"
+                        className="w-full bg-[#4ECA78] hover:bg-[#3db866] text-white font-bold py-3.5 px-4 rounded-xl text-xs transition-colors cursor-pointer uppercase tracking-wider"
                       >
-                        Kembali Ke Feed
+                        {detailReturnScreen === 'satpam_dashboard' ? "Kembali Ke Dashboard Satpam" : "Kembali Ke Feed L&F Grid"}
                       </button>
                     </div>
                   </motion.div>
@@ -1334,79 +1558,80 @@ export default function App() {
                 {phoneScreen === 'satpam_auth' && (
                   <motion.div 
                     key="satpam_auth"
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between p-6 bg-zinc-950 text-slate-100"
+                    className="absolute inset-0 flex flex-col justify-between p-6 bg-[#FCFAF2] text-[#111111] select-none"
                   >
                     <div>
                       {/* Top back */}
                       <button 
                         onClick={() => setPhoneScreen('landing')}
-                        className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition py-1"
+                        className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-700 bg-white px-3 py-1.5 border border-zinc-200 rounded-xl shadow-sm hover:bg-zinc-50 active:scale-95 transition-all cursor-pointer mb-4"
                       >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>Kanal Beranda</span>
+                        <ArrowLeft className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Ke Beranda</span>
                       </button>
 
-                      <div className="my-8 text-center">
-                        <div className="w-12 h-12 bg-zinc-900 text-rose-500 rounded-xl flex items-center justify-center border border-zinc-800 mx-auto text-lg mb-2 shadow-2xl">
+                      <div className="my-5 text-center bg-white border border-zinc-200 p-5 rounded-3xl shadow-sm">
+                        <div className="w-11 h-11 bg-emerald-50 text-[#4ECA78] rounded-full flex items-center justify-center border border-emerald-500/10 mx-auto text-lg mb-2">
                           🛡️
                         </div>
-                        <h3 className="font-display font-bold text-lg text-white">Filament Admin Security login</h3>
-                        <p className="text-[11px] text-slate-400 mt-1 font-mono">
-                          GUARD: AUTH_SATPAM_ADMIN_SESSION
+                        <h3 className="font-display font-bold text-base text-zinc-800">Filament Admin Security</h3>
+                        <p className="text-[11px] text-zinc-400 font-semibold mt-1 leading-relaxed">
+                          Akses eksklusif Komandan Satpam untuk pengelolaan loker penitipan barang.
                         </p>
                       </div>
 
                       <form onSubmit={handleSatpamLogin} className="space-y-4">
                         <div>
-                          <label className="block text-[10px] font-mono font-bold uppercase text-slate-400 tracking-wider mb-1">EMAIL PETUGAS (EMAIL ADMIN)</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">EMAIL ADMINISTRATOR</label>
                           <input 
                             type="email"
                             required
                             placeholder="satpam@kampus.ac.id"
                             value={satpamEmail}
                             onChange={(e) => setSatpamEmail(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-800 focus:border-rose-500 text-sm p-3 rounded-xl text-white outline-none transition font-sans"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-[#111111] font-bold outline-none shadow-sm transition-all placeholder-zinc-300"
                           />
-                          <p className="text-[9px] text-zinc-500 mt-1 font-mono">
-                            Username default: <span className="text-white">satpam@kampus.ac.id</span>
+                          <p className="text-[10px] text-zinc-400 mt-1 leading-normal font-mono">
+                            Email default: <span className="bg-emerald-50 border border-emerald-500/10 px-1 rounded text-[#4ECA78] font-bold">satpam@kampus.ac.id</span>
                           </p>
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-mono font-bold uppercase text-slate-400 tracking-wider mb-1 font-mono">PASSWORD</label>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wide mb-1 select-none">CODE PASSKONSOL</label>
                           <input 
                             type="password"
                             required
                             placeholder="satpampassing"
                             value={satpamPassword}
                             onChange={(e) => setSatpamPassword(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-800 focus:border-rose-500 text-sm p-3 rounded-xl text-white outline-none transition"
+                            className="w-full bg-white border border-zinc-200 focus:border-[#4ECA78] focus:ring-1 focus:ring-[#4ECA78] text-xs p-3 rounded-xl text-zinc-800 outline-none shadow-sm transition-all placeholder-zinc-300"
                           />
-                          <p className="text-[9px] text-zinc-500 mt-1 font-mono">
-                            Sandi default: <span className="text-white">satpampassing</span>
+                          <p className="text-[10px] text-zinc-400 mt-1 leading-normal font-mono">
+                            Pass default: <span className="bg-emerald-50 border border-emerald-500/10 px-1 rounded text-[#4ECA78] font-bold">satpampassing</span>
                           </p>
                         </div>
 
                         {satpamError && (
-                          <div className="p-3 rounded-xl bg-red-400/10 border border-red-500/20 text-[10px] text-red-400 font-mono">
-                            {satpamError}
+                          <div className="p-3 rounded-xl bg-rose-50 border border-rose-500/10 text-[10px] text-rose-500 font-bold flex items-start gap-2 leading-tight shadow-sm">
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-500" />
+                            <span>{satpamError}</span>
                           </div>
                         )}
 
                         <button 
                           type="submit"
-                          className="w-full bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold p-3.5 rounded-xl text-xs transition uppercase tracking-widest font-mono"
+                          className="w-full bg-[#4ECA78] hover:bg-[#3db866] text-white font-bold py-3.5 px-4 rounded-xl text-xs transition-colors cursor-pointer uppercase tracking-wider"
                         >
-                          KONSOL MASUK FILAMENT
+                          MASUK KE FILAMENT ADMIN 🛡️
                         </button>
                       </form>
                     </div>
 
-                    <p className="text-[9px] text-center text-zinc-500 leading-normal font-medium">
-                      Filament Admin Panel diotentikasi secara independen oleh Laravel Fortify Guard di database demi keamanan arsip digital.
+                    <p className="text-[9px] text-center text-zinc-400 leading-relaxed pt-4 font-semibold">
+                      Terproteksi gerbang validasi Laravel Fortify & Filament V3 Security Shield.
                     </p>
                   </motion.div>
                 )}
@@ -1418,24 +1643,26 @@ export default function App() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute inset-0 flex flex-col justify-between bg-slate-900 text-slate-100"
+                    className="absolute inset-0 flex flex-col justify-between bg-[#FCFAF2] text-[#111111] select-none"
                   >
                     {/* Filament Small Panel Header */}
-                    <div className="p-3 bg-slate-950 border-b border-slate-800 flex items-center gap-2.5 z-30">
+                    <div className="p-3 bg-white border-b border-zinc-150 flex items-center gap-2.5 z-30">
                       <button 
-                        onClick={() => setPhoneScreen('landing')}
-                        className="p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 transition shrink-0"
-                        title="Kembali ke Beranda"
+                        onClick={() => {
+                          setIsSatpamLoggedIn(false);
+                          setPhoneScreen('landing');
+                        }}
+                        className="p-1.5 rounded-xl bg-white border border-zinc-200 hover:bg-zinc-50 active:scale-95 transition-all shrink-0 cursor-pointer text-[#111111] shadow-sm"
+                        title="Keluar"
                       >
-                        <ArrowLeft className="w-4 h-4 text-white" />
+                        <ArrowLeft className="w-4 h-4 text-zinc-650" />
                       </button>
                       
                       <div className="flex-grow min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                          <span className="text-[9px] font-mono text-slate-400 font-bold">FILAMENT CONSOLE V3</span>
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#4ECA78] animate-pulse"></span>
+                          <span className="text-[11px] font-bold text-zinc-800 tracking-tight uppercase">SATPAM SESSION</span>
                         </div>
-                        <span className="text-xs font-bold text-white block mt-0.5 truncate">SATPAM_GUARD_SESSION</span>
                       </div>
 
                       <button 
@@ -1443,48 +1670,48 @@ export default function App() {
                           setIsSatpamLoggedIn(false);
                           setPhoneScreen('landing');
                         }}
-                        className="text-[9px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 px-2 py-1 rounded-md transition shrink-0"
+                        className="text-[10px] bg-red-50 text-red-650 border border-red-500/10 font-bold px-2.5 py-1.5 rounded-lg active:scale-95 transition shrink-0 cursor-pointer"
                       >
-                        LOGOUT
+                        KELUAR
                       </button>
                     </div>
 
                     {/* Integrated Filament Tabs & Counters */}
-                    <div className="bg-slate-950/40 p-3 border-b border-slate-950 flex flex-col gap-2">
+                    <div className="bg-white p-3 border-b border-zinc-150 flex flex-col gap-2.5">
                       
                       {/* Statistical Counters Grid */}
-                      <div className="grid grid-cols-3 gap-1 px-0.5">
-                        <div className="bg-slate-950/90 p-1.5 rounded-lg border border-slate-800 text-center">
-                          <span className="text-[8px] text-slate-430 text-[8px] uppercase font-bold block leading-none">DIARSIP/TOT</span>
-                          <span className="text-xs text-slate-100 font-bold block mt-1">{stats.total}</span>
+                      <div className="grid grid-cols-3 gap-2 px-0.5">
+                        <div className="bg-[#FCFAF2] p-2 rounded-2xl border border-zinc-200 text-center">
+                          <span className="text-[8px] text-zinc-400 uppercase font-bold block leading-none">TOTAL ARSIP</span>
+                          <span className="text-xs text-zinc-700 font-bold block mt-1.5">{stats.total}</span>
                         </div>
-                        <div className="bg-slate-950/90 p-1.5 rounded-lg border border-slate-800 text-center">
-                          <span className="text-[8px] text-emerald-430 text-[8px] uppercase font-bold block leading-none text-emerald-400">AKTIF</span>
-                          <span className="text-xs text-emerald-450 font-bold block mt-1 text-emerald-400">{stats.tersedia}</span>
+                        <div className="bg-emerald-50/40 p-2 rounded-2xl border border-emerald-500/10 text-center">
+                          <span className="text-[8px] text-emerald-500 uppercase font-bold block leading-none">TERSEDIA</span>
+                          <span className="text-xs text-[#4ECA78] font-bold block mt-1.5">{stats.tersedia}</span>
                         </div>
-                        <div className="bg-indigo-950/30 p-1.5 rounded-lg border border-indigo-950/60 text-center">
-                          <span className="text-[8px] text-indigo-430 text-[8px] uppercase font-bold block leading-none text-indigo-455">AMBIL</span>
-                          <span className="text-xs text-indigo-455 font-bold block mt-1 text-indigo-400">{stats.diambil}</span>
+                        <div className="bg-red-50/25 p-2 rounded-2xl border border-red-500/10 text-center">
+                          <span className="text-[8px] text-red-500 uppercase font-bold block leading-none font-bold">DIAMBIL</span>
+                          <span className="text-xs text-red-500 font-bold block mt-1.5">{stats.diambil}</span>
                         </div>
                       </div>
 
                       {/* Filter category tabs */}
-                      <div className="grid grid-cols-3 gap-1 text-[9px]">
+                      <div className="grid grid-cols-3 gap-1.5 text-[9px] font-bold pt-0.5">
                         <button 
                           onClick={() => setFilamentFilterStatus('semua')}
-                          className={`py-1 rounded font-bold transition font-mono ${filamentFilterStatus === 'semua' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400 hover:text-white'}`}
+                          className={`py-1.5 rounded-lg border transition-all cursor-pointer font-bold text-[9px] ${filamentFilterStatus === 'semua' ? 'bg-[#4ECA78] text-white border-[#4ECA78]' : 'bg-[#FCFAF2] border-zinc-200 text-zinc-500'}`}
                         >
                           SEMUA
                         </button>
                         <button 
                           onClick={() => setFilamentFilterStatus('tersedia')}
-                          className={`py-1 rounded font-bold transition font-mono ${filamentFilterStatus === 'tersedia' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400 hover:text-white'}`}
+                          className={`py-1.5 rounded-lg border transition-all cursor-pointer font-bold text-[9px] ${filamentFilterStatus === 'tersedia' ? 'bg-[#4ECA78] text-white border-[#4ECA78]' : 'bg-[#FCFAF2] border-zinc-200 text-zinc-500'}`}
                         >
                           TERSEDIA
                         </button>
                         <button 
                           onClick={() => setFilamentFilterStatus('sudah_diambil')}
-                          className={`py-1 rounded font-bold transition font-mono ${filamentFilterStatus === 'sudah_diambil' ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-400 hover:text-white'}`}
+                          className={`py-1.5 rounded-lg border transition-all cursor-pointer font-bold text-[9px] ${filamentFilterStatus === 'sudah_diambil' ? 'bg-[#4ECA78] text-white border-[#4ECA78]' : 'bg-[#FCFAF2] border-zinc-200 text-zinc-500'}`}
                         >
                           DIAMBIL
                         </button>
@@ -1493,47 +1720,47 @@ export default function App() {
                       {/* Fast create item trigger */}
                       <button
                         onClick={() => setIsAdminAdding(!isAdminAdding)}
-                        className="w-full bg-slate-850 hover:bg-slate-800 py-1.5 rounded border border-slate-750 text-[10px] text-slate-300 font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                        className="w-full bg-[#FCFAF2] hover:bg-white border border-zinc-200 py-2 rounded-xl text-[10px] text-zinc-700 font-bold transition flex items-center justify-center gap-1 cursor-pointer"
                       >
-                        {isAdminAdding ? "Batal Tambah" : "➕ Tambah Record Manual"}
+                        {isAdminAdding ? "❌ Batal Catat Record" : "➕ Catat Laporan Masuk"}
                       </button>
                     </div>
 
                     {/* TABLE BODY DISPLAY */}
-                    <div className="flex-1 overflow-y-auto p-3 space-y-3 dark-scroll pb-5">
+                    <div className="flex-1 overflow-y-auto p-3 space-y-3 pb-5" style={{ backgroundColor: '#FCFAF2' }}>
                       
                       {/* ADMIN ADD FORM REVEALED */}
                       {isAdminAdding && (
-                        <form onSubmit={handleAdminCreateItem} className="bg-slate-950 p-4 rounded-xl border border-amber-500/30 space-y-2.5">
-                          <span className="text-[9px] font-mono text-amber-400 font-bold block uppercase tracking-wider">ENTRI DATA BARU (SATPAM)</span>
+                        <form onSubmit={handleAdminCreateItem} className="bg-white p-4 rounded-2xl border border-zinc-150 space-y-3 shadow-sm">
+                          <span className="text-[9.5px] font-bold text-zinc-400 block uppercase tracking-wider select-none">📁 ENTRI DATA BARU (SATPAM)</span>
                           
                           <input 
                             name="admin_name"
                             required
                             type="text"
                             placeholder="Nama barang..."
-                            className="w-full bg-slate-900 border border-slate-800 text-[11px] p-2 rounded text-white outline-none focus:border-amber-400"
+                            className="w-full bg-[#FCFAF2] border border-zinc-200 focus:border-[#4ECA78] text-xs p-2.5 rounded-xl text-zinc-805 outline-none"
                           />
                           
                           <input 
                             name="admin_location"
                             required
                             type="text"
-                            placeholder="Lokasi penemuan..."
-                            className="w-full bg-slate-900 border border-slate-800 text-[11px] p-2 rounded text-white outline-none focus:border-amber-400"
+                            placeholder="Lokasi penemuan (misal: GSG)..."
+                            className="w-full bg-[#FCFAF2] border border-zinc-200 focus:border-[#4ECA78] text-xs p-2.5 rounded-xl text-zinc-805 outline-none"
                           />
 
                           <input 
                             name="admin_desc"
                             type="text"
                             placeholder="Ciri fisik tambahan..."
-                            className="w-full bg-slate-900 border border-slate-800 text-[11px] p-2 rounded text-white outline-none focus:border-amber-400"
+                            className="w-full bg-[#FCFAF2] border border-zinc-200 focus:border-[#4ECA78] text-xs p-2.5 rounded-xl text-zinc-805 outline-none"
                           />
 
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="grid grid-cols-2 gap-2">
                             <select 
                               name="admin_post" 
-                              className="bg-slate-900 border border-slate-800 text-[10px] p-2 rounded outline-none text-slate-300"
+                              className="bg-[#FCFAF2] border border-zinc-200 text-xs font-bold p-2.5 rounded-xl outline-none text-zinc-700 focus:border-[#4ECA78]"
                             >
                               <option value="1">Pos Gerbang</option>
                               <option value="2">Pos Parkiran</option>
@@ -1541,7 +1768,7 @@ export default function App() {
 
                             <select 
                               name="admin_photo"
-                              className="bg-slate-900 border border-slate-800 text-[10px] p-2 rounded outline-none text-slate-300"
+                              className="bg-[#FCFAF2] border border-zinc-200 text-xs font-bold p-2.5 rounded-xl outline-none text-zinc-700 focus:border-[#4ECA78]"
                             >
                               {PRESET_MOCK_PHOTOS.map((ph, i) => (
                                 <option key={i} value={ph.url}>{ph.name}</option>
@@ -1551,9 +1778,9 @@ export default function App() {
 
                           <button 
                             type="submit"
-                            className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-1.5 rounded text-[10px] transition uppercase tracking-wider cursor-pointer"
+                            className="w-full bg-[#4ECA78] hover:bg-[#3db866] text-white font-bold py-2 rounded-xl text-[10px] shadow-sm uppercase tracking-wider cursor-pointer transition-colors"
                           >
-                            Simpan Ke Database
+                            Simpan Ke Database Filament 💾
                           </button>
                         </form>
                       )}
@@ -1564,37 +1791,70 @@ export default function App() {
                         .map(itm => (
                           <div 
                             key={itm.id}
-                            className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-start gap-2.5 transition"
+                            className="bg-white p-3 rounded-2xl border border-zinc-150 flex items-start gap-3 shadow-sm select-none"
                           >
-                            <img src={itm.photo} referrerPolicy="no-referrer" alt="" className="w-12 h-12 rounded object-cover border border-slate-800 shrink-0" />
+                            <img 
+                              src={itm.photo} 
+                              referrerPolicy="no-referrer" 
+                              alt="" 
+                              className="w-11 h-11 rounded-xl object-cover border border-zinc-150 shrink-0 cursor-pointer hover:opacity-90 active:scale-95 transition-all" 
+                              onClick={() => {
+                                setViewingItem(itm);
+                                setDetailReturnScreen('satpam_dashboard');
+                                setPhoneScreen('student_detail');
+                              }}
+                              title="Lihat Detail Foto"
+                            />
                             
                             <div className="flex-grow min-w-0">
-                              <div className="flex items-start justify-between">
-                                <h6 className="text-[11px] font-bold text-white leading-tight truncate pr-1">{itm.item_name}</h6>
+                              <div className="flex items-start justify-between gap-1">
+                                <h6 
+                                  onClick={() => {
+                                    setViewingItem(itm);
+                                    setDetailReturnScreen('satpam_dashboard');
+                                    setPhoneScreen('student_detail');
+                                  }}
+                                  className="text-[11px] font-bold text-zinc-800 leading-tight truncate pr-1 cursor-pointer hover:text-emerald-500 transition-colors"
+                                  title="Lihat info detail"
+                                >
+                                  {itm.item_name}
+                                </h6>
                                 
                                 {/* DB Status Toggle Button (Crucial Course Requirement) */}
                                 <button
                                   onClick={() => handleToggleStatus(itm.id)}
-                                  className={`px-1.5 py-0.5 rounded text-[8px] font-mono tracking-wider font-extrabold uppercase shrink-0 ${
+                                  className={"px-2 py-0.5 rounded-xl text-[8px] tracking-wide font-bold uppercase shrink-0 border transition-colors cursor-pointer " + (
                                     itm.status === 'tersedia' 
-                                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                                      : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                                  }`}
+                                      ? 'bg-emerald-50 text-[#4ECA78] border-emerald-500/15' 
+                                      : 'bg-zinc-50 text-zinc-500 border-zinc-200'
+                                  )}
                                   title="Ganti status barang"
                                 >
                                   {itm.status === 'tersedia' ? 'Tersedia' : 'Diambil'}
                                 </button>
                               </div>
 
-                              <p className="text-[9px] text-slate-400 truncate mt-0.5">📍 {itm.found_location}</p>
+                              <p className="text-[9px] text-[#4ECA78] font-bold truncate mt-1">📍 {itm.found_location}</p>
                               
-                              <div className="flex items-center justify-between text-[8px] text-slate-500 mt-2 pt-1 border-t border-slate-900">
-                                <span>Pos: {itm.security_post_id}</span>
+                              <div className="flex items-center justify-between text-[8px] text-zinc-400 font-bold mt-2 pt-2 border-t border-zinc-100">
+                                <span>Pos Satpam: {itm.security_post_id === 1 ? "Gerbang" : "Parkir"}</span>
                                 <div className="flex items-center gap-1.5">
+                                  {/* Detail Link */}
+                                  <button 
+                                    onClick={() => {
+                                      setViewingItem(itm);
+                                      setDetailReturnScreen('satpam_dashboard');
+                                      setPhoneScreen('student_detail');
+                                    }} 
+                                    className="text-emerald-600 hover:text-emerald-700 font-bold underline cursor-pointer mr-1"
+                                  >
+                                    Detail
+                                  </button>
+                                  <span className="text-zinc-300">•</span>
                                   {/* Delete directly */}
                                   <button 
                                     onClick={() => handleDeleteItem(itm.id)} 
-                                    className="text-rose-400 hover:text-rose-300 underline font-bold"
+                                    className="text-rose-500 hover:text-rose-600 font-bold underline cursor-pointer"
                                   >
                                     Hapus
                                   </button>
@@ -1605,12 +1865,12 @@ export default function App() {
                       ))}
 
                       {items.filter(itm => filamentFilterStatus === 'semua' || itm.status === filamentFilterStatus).length === 0 && (
-                        <p className="text-center text-xs text-slate-500 py-6">Hasil nihil untuk kategori ini.</p>
+                        <p className="text-center text-xs text-zinc-400 font-semibold py-6">Hasil nihil untuk kategori ini.</p>
                       )}
                     </div>
 
                     {/* Footer hint */}
-                    <div className="bg-slate-950 p-2.5 text-center text-[9px] text-slate-400 border-t border-slate-800 font-mono">
+                    <div className="bg-white p-2.5 text-center text-[9px] text-zinc-400 border-t border-zinc-150 font-mono font-bold uppercase select-none">
                       Filament V3 • ORM Database Active Sync
                     </div>
 
@@ -1621,28 +1881,28 @@ export default function App() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="absolute inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 rounded-3xl"
+                          className="absolute inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50 rounded-3xl"
                         >
                           <motion.div 
-                            initial={{ scale: 0.9, y: 15 }}
+                            initial={{ scale: 0.95, y: 10 }}
                             animate={{ scale: 1, y: 0 }}
-                            exit={{ scale: 0.9, y: 15 }}
-                            className="w-full max-w-[240px] bg-slate-950 border border-rose-500/30 rounded-2xl p-4 shadow-2xl text-center"
+                            exit={{ scale: 0.95, y: 10 }}
+                            className="w-full max-w-[240px] bg-white border border-zinc-150 rounded-2xl p-5 shadow-sm text-center text-[#111111]"
                           >
-                            <div className="w-10 h-10 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-3 border border-rose-500/20">
-                              <AlertCircle className="w-5 h-5 text-rose-400" />
+                            <div className="w-10 h-10 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-3 border border-rose-500/10">
+                              <AlertCircle className="w-5 h-5 text-rose-500" />
                             </div>
                             
-                            <h4 className="text-white font-extrabold text-xs">Hapus Laporan?</h4>
-                            <p className="text-slate-400 text-[10px] mt-1.5 leading-relaxed">
-                              Apakah Anda yakin ingin menghapus data laporan ini secara permanen dari basis data?
+                            <h4 className="text-zinc-805 font-bold text-sm">Hapus Laporan?</h4>
+                            <p className="text-zinc-400 text-[11px] mt-1.5 font-semibold leading-relaxed">
+                              Apakah anda yakin ingin menghapus arsip barang temuan ini secara permanen dari basis data kampus?
                             </p>
 
                             <div className="grid grid-cols-2 gap-2 mt-4 text-[10px]">
                               <button
                                 type="button"
                                 onClick={() => setDeletingItemId(null)}
-                                className="bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold py-2 rounded-xl transition uppercase tracking-wider cursor-pointer border border-slate-800"
+                                className="bg-zinc-100 hover:bg-zinc-200 text-zinc-650 font-bold py-2 rounded-xl transition-all cursor-pointer"
                               >
                                 Batal
                               </button>
@@ -1650,7 +1910,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={confirmDelete}
-                                className="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 rounded-xl transition uppercase tracking-wider cursor-pointer shadow-lg shadow-rose-950/20"
+                                className="bg-rose-505 hover:bg-rose-600 text-white font-bold py-2 rounded-xl transition-all cursor-pointer"
                               >
                                 Hapus
                               </button>
@@ -1664,6 +1924,7 @@ export default function App() {
 
               </AnimatePresence>
             </div>
+          </div>
 
             {/* Simulated physical Android Home / Navigation button */}
             <div className="w-full pt-2.5 pb-1 flex justify-center">
