@@ -77,7 +77,7 @@ const INITIAL_SECURITY_POSTS: SecurityPost[] = [
 const INITIAL_FOUND_ITEMS: FoundItem[] = [
   {
     id: 1,
-    photo: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=600&auto=format&fit=crop&q=80",
+    photo: "https://down-id.img.susercontent.com/file/243796565ddf0cad24920c29c43fe922",
     item_name: "Jaket Almamater Biru Navy",
     found_location: "Kantin Fakultas Teknik (Meja Barat)",
     description: "Jaket almamater berlogo kampus ukuran L. Ditemukan tertinggal di kursi kantin setelah jam makan siang. Ada kunci gembok kecil di saku kanan.",
@@ -694,7 +694,7 @@ export default function App() {
       </header>
 
       {/* WORKSPACESPLIT LAYOUT: LEFT PHONE GRAPHIC, RIGHT DOCUMENTATION AND METRICS */}
-      <main className="flex-1 flex flex-col lg:flex-row p-4 md:p-6 gap-8 max-w-7xl mx-auto w-full">
+      <main className="flex-1 flex flex-col items-center justify-center p-4 md:p-6 max-w-7xl mx-auto w-full">
         
         {/* LEFT WORKSPACE: HIGH FIDELITY MOBILE PHONE FRAME INTERACTION */}
         <div className="w-full lg:w-[420px] shrink-0 flex flex-col items-center">
@@ -1944,8 +1944,12 @@ export default function App() {
           </div>
         </div>
 
-        {/* RIGHT WORKSPACE: LARAVEL 12 + FILAMENT ARCHITECTURE SPECIFICATION & COPIER */}
-        <div className="flex-grow flex flex-col bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden min-w-[325px]">
+      </main>
+
+      {false && (
+        <>
+          {/* RIGHT WORKSPACE: LARAVEL 12 + FILAMENT ARCHITECTURE SPECIFICATION & COPIER */}
+          <div className="flex-grow flex flex-col bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden min-w-[325px]">
           
           {/* Header specification pane title */}
           <div className="bg-slate-900 text-white p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2253,17 +2257,17 @@ export default function App() {
 
         </div>
 
-      </main>
-
-      {/* FOOTER */}
-      <footer className="bg-slate-900 text-slate-400 py-6 px-6 border-t border-slate-800 text-center text-xs mt-12 font-mono">
-        <p className="text-slate-300">
-          Dirancang sepenuhnya oleh Senior Laravel Developer, UI/UX Designer, dan System Analyst.
-        </p>
-        <p className="mt-1 text-slate-500">
-          © 2026 Lost & Found Kampus • Teruji Berjalan Baik Pada Browser Mobile & Desktop
-        </p>
-      </footer>
+          {/* FOOTER */}
+          <footer className="bg-slate-900 text-slate-400 py-6 px-6 border-t border-slate-800 text-center text-xs mt-12 font-mono">
+            <p className="text-slate-300">
+              Dirancang sepenuhnya oleh Senior Laravel Developer, UI/UX Designer, dan System Analyst.
+            </p>
+            <p className="mt-1 text-slate-500">
+              © 2026 Lost & Found Kampus • Teruji Berjalan Baik Pada Browser Mobile & Desktop
+            </p>
+          </footer>
+        </>
+      )}
 
     </div>
   );
