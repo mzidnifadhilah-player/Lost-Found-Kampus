@@ -1,0 +1,6 @@
+{
+  "name": "Lost & Found Kampus",
+  "description": "Aplikasi pencarian dan pelaporan barang hilang dan temuan kampus dengan visual Locket-style feed dan Filament Admin panel simulation.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
